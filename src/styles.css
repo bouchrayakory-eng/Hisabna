@@ -1,0 +1,56 @@
+/* Cuaderno de hierro: papel plano, tinta, bordes de 1px, sin sombras ni degradados. */
+:root {
+  --paper: #f3efe6; --ink: #111; --rule: #111; --soft: #d9d3c4; --muted: #4a4a45;
+  --debt: #9b1c1c; --ok: #1d5c2e; --press: #e4dece;
+  font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+  color: var(--ink); background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 17px; line-height: 1.4; }
+.app { max-width: 640px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; padding: 12px 12px 88px; }
+h1 { font-size: 1.4rem; margin: .5rem 0 0; } h2 { font-size: 1.05rem; margin: 1rem 0 .4rem; }
+small, .muted { color: var(--muted); font-size: .85rem; }
+.ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ltr small { color: inherit; }
+output, input[inputmode], .total strong { font-variant-numeric: tabular-nums; }
+
+input, select, textarea, .btn {
+  font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--rule);
+  border-radius: 0; padding: 10px 12px; min-height: 44px;
+}
+textarea { width: 100%; resize: vertical; }
+label { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 600; }
+label.radio { display: inline-flex; gap: 6px; align-items: center; margin-inline-end: 12px; }
+fieldset { border: 0; padding: 0; margin: 0 0 10px; }
+.btn { cursor: pointer; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.btn:active { background: var(--press); }
+.btn.primary { background: var(--ink); color: var(--paper); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.row input[type=search] { flex: 1; min-width: 0; }
+.card { border: 1px solid var(--rule); background: #fff; padding: 12px; margin: 10px 0; }
+.total { display: flex; justify-content: space-between; align-items: baseline; border-block: 2px solid var(--ink); padding: 8px 0; margin: 8px 0; }
+.total strong { font-size: 1.5rem; }
+.debt { color: var(--debt); font-weight: 700; } .ok { color: var(--ok); font-weight: 700; }
+.err { color: var(--debt); font-weight: 700; margin: 4px 0; }
+
+/* Líneas de libro rayado */
+.ledger { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.ledger li { border-bottom: 1px solid var(--rule); }
+.line { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 2px; min-height: 56px;
+  background: none; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.line.static { cursor: default; }
+button.line:active { background: var(--press); }
+.who { display: grid; }
+.qty { min-width: 2ch; text-align: center; font-weight: 700; }
+
+nav { position: fixed; inset-inline: 0; bottom: 0; max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--paper); border-top: 2px solid var(--ink); }
+nav button { font: inherit; font-weight: 600; min-height: 56px; background: none; border: 0; border-inline-end: 1px solid var(--rule); color: var(--ink); cursor: pointer; }
+nav button:last-child { border-inline-end: 0; }
+nav button[aria-current=page] { background: var(--ink); color: var(--paper); }
+
+.overlay { position: fixed; inset: 0; background: rgba(17,17,17,.6); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--paper); border: 2px solid var(--ink); width: min(640px, 100%); padding: 14px; max-height: 90dvh; overflow: auto; }

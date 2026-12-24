@@ -1,0 +1,52 @@
+import { getDb, type LocalProduct } from "./db";
+
+export type ProductInput = {
+  /** Si se indica, edita ese producto. */
+  id?: string | undefined;
+  name: string;
+  /** Entero positivo en MRU. */
+  price: number;
+  /** null = sin control de stock. */
+  stock: number | null;
+};
+
+export type ProductErrorCode = "invalid_name" | "invalid_price" | "invalid_stock" | "not_found";
+
+export class ProductError extends Error {
+  constructor(readonly code: ProductErrorCode) {
+    super(code);
+    this.name = "ProductError";
+  }
+}
+
+export async function saveProduct(input: ProductInput, now: number = Date.now()): Promise<LocalProduct> {
+  const name = input.name.trim().replace(/\s+/g, " ");
+  if (name === "" || name.length > 80) throw new ProductError("invalid_name");
+  if (!Number.isSafeInteger(input.price) || input.price <= 0) throw new ProductError("invalid_price");
+  if (input.stock !== null && (!Number.isSafeInteger(input.stock) || input.stock < 0)) {
+    throw new ProductError("invalid_stock");
+  }
+  const db = getDb();
+  if (input.id !== undefined) {
+    const existing = await db.products.get(input.id);
+    if (!existing) throw new ProductError("not_found");
+    const next = { ...existing, name, price: input.price, stock: input.stock, updatedAt: now };
+    await db.products.put(next);
+    return next;
+  }
+  const product: LocalProduct = {
+    id: crypto.randomUUID(),
+    name,
+    price: input.price,
+    stock: input.stock,
+    active: true,
+    updatedAt: now,
+  };
+  await db.products.add(product);
+  return product;
+}
+
+/** Baja lógica: los pedidos antiguos conservan nombre y precio en sus líneas. */
+export async function archiveProduct(id: string, now: number = Date.now()): Promise<void> {
+  await getDb().products.update(id, { active: false, updatedAt: now });
+}

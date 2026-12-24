@@ -1,0 +1,31 @@
+/* Tokens de diseño de Hisabna. Única fuente de verdad de color/borde. */
+:root {
+  /* Superficies */
+  --paper: #f6f0e4;        /* fondo papel cálido */
+  --bone: #ede5d3;         /* superficie hueso (tarjetas, barras) */
+  --bone-strong: #e4dac4;  /* hueso pulsado / hover */
+
+  /* Línea */
+  --border-width: 1px;
+  --border-color: #d6cab1;
+  --border: var(--border-width) solid var(--border-color);
+
+  /* Texto */
+  --ink: #27231e;          /* carbón principal */
+  --ink-muted: #6b6356;
+
+  /* Semántica de deuda (ámbar / óxido) */
+  --debt: #a8501c;         /* óxido: importes adeudados */
+  --debt-soft: #f0dcc0;    /* ámbar suave: fondos de aviso */
+  --debt-amber: #c98a1b;   /* ámbar: pendientes/avisos */
+
+  /* Semántica de abono (verde bosque) */
+  --payment: #2e5b3c;
+  --payment-soft: #d9e6d8;
+
+  /* Geometría */
+  --radius: 0.75rem;
+  --nav-height: 3.75rem;
+  --header-height: 3rem;
+  --status-height: 1.5rem;
+}

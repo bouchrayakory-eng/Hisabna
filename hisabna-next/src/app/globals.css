@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-bone: var(--bone);
+  --color-bone-strong: var(--bone-strong);
+  --color-line: var(--border-color);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-debt: var(--debt);
+  --color-debt-soft: var(--debt-soft);
+  --color-amber: var(--debt-amber);
+  --color-payment: var(--payment);
+  --color-payment-soft: var(--payment-soft);
+  --radius-card: var(--radius);
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Naskh Arabic",
+    "Noto Sans Arabic", Tahoma, sans-serif;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  background: var(--paper);
+  overscroll-behavior-y: none;
+}
+
+html[lang="ar"] body {
+  line-height: 1.7;
+}
+
+.hairline {
+  border: var(--border);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

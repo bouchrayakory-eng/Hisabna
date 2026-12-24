@@ -1,0 +1,289 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { MoneyText } from "@/components/MoneyText";
+import { locales, localeMeta, type Locale } from "@/i18n/config";
+import type { CatalogStrings } from "@/i18n/dictionaries";
+import { getDb, watch, type LocalProduct } from "@/lib/offline/db";
+import { archiveProduct, ProductError, saveProduct } from "@/lib/offline/catalog";
+import { setSetting, useShopSettings } from "@/lib/offline/settings";
+import { digitsOnly, normalizePhone, parseAmount } from "@/lib/money";
+import { buildCatalogLink } from "@/lib/orderLink";
+
+const inputCls = "h-11 w-full rounded-card border border-line bg-bone px-3 text-base outline-none";
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }) {
+  const [products, setProducts] = useState<LocalProduct[] | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [stock, setStock] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // Los booleanos no son indexables en IndexedDB: se filtra en memoria.
+  useEffect(
+    () => watch(async () => (await getDb().products.toArray()).filter((p) => p.active), setProducts),
+    [],
+  );
+
+  const sorted = useMemo(() => [...(products ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [products]);
+
+  function resetForm() {
+    setEditingId(null);
+    setName("");
+    setPrice("");
+    setStock("");
+    setError(null);
+  }
+
+  function startEdit(p: LocalProduct) {
+    setEditingId(p.id);
+    setName(p.name);
+    setPrice(String(p.price));
+    setStock(p.stock === null ? "" : String(p.stock));
+    setError(null);
+    nameRef.current?.focus();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (savingRef.current) return;
+    const stockDigits = digitsOnly(stock);
+    const parsedPrice = parseAmount(price);
+    savingRef.current = true;
+    try {
+      await saveProduct({
+        id: editingId ?? undefined,
+        name,
+        price: parsedPrice ?? 0,
+        stock: stockDigits === "" ? null : Number(stockDigits),
+      });
+      resetForm();
+      nameRef.current?.focus(); // alta rápida: listo para el siguiente producto
+    } catch (err) {
+      setError(err instanceof ProductError ? t.errors[err.code] : t.errors.generic);
+    } finally {
+      savingRef.current = false;
+    }
+  }
+
+  return (
+    <section>
+      <h1 className="text-xl font-semibold">{t.title}</h1>
+
+      <form onSubmit={onSubmit} className="mt-3 rounded-card border border-line bg-bone p-3" noValidate>
+        <h2 className="text-sm font-semibold">{editingId ? t.editTitle : t.addTitle}</h2>
+        <input
+          ref={nameRef}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError(null);
+          }}
+          placeholder={t.name}
+          aria-label={t.name}
+          maxLength={80}
+          autoComplete="off"
+          className={`${inputCls} mt-2 bg-paper`}
+        />
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <input
+            value={price}
+            onChange={(e) => {
+              setPrice(digitsOnly(e.target.value).slice(0, 9));
+              setError(null);
+            }}
+            inputMode="numeric"
+            dir="ltr"
+            placeholder={t.price}
+            aria-label={t.price}
+            autoComplete="off"
+            className={`${inputCls} bg-paper`}
+          />
+          <input
+            value={stock}
+            onChange={(e) => {
+              setStock(digitsOnly(e.target.value).slice(0, 7));
+              setError(null);
+            }}
+            inputMode="numeric"
+            dir="ltr"
+            placeholder={t.stockOptional}
+            aria-label={t.stockOptional}
+            autoComplete="off"
+            className={`${inputCls} bg-paper`}
+          />
+        </div>
+        <p role="alert" className="min-h-5 pt-1.5 text-sm text-debt">
+          {error}
+        </p>
+        <div className="flex gap-2">
+          <button type="submit" className="min-h-[52px] flex-1 rounded-card bg-ink text-base font-semibold text-paper active:opacity-90">
+            {editingId ? t.saveChanges : t.add}
+          </button>
+          {editingId && (
+            <button type="button" onClick={resetForm} className="min-h-[52px] rounded-card border border-line px-4 text-sm font-medium">
+              {t.cancel}
+            </button>
+          )}
+        </div>
+      </form>
+
+      {products !== null && (
+        <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-bone">
+          {sorted.map((p) => (
+            <li key={p.id} className="flex items-stretch">
+              <button
+                type="button"
+                onClick={() => startEdit(p)}
+                className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-start active:bg-bone-strong"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[15px] font-medium leading-tight">{p.name}</span>
+                  {p.stock !== null && (
+                    <span className={`block text-xs leading-tight ${p.stock === 0 ? "text-debt" : "text-ink-muted"}`}>
+                      {p.stock === 0 ? t.outOfStock : t.inStock.replace("{count}", String(p.stock))}
+                    </span>
+                  )}
+                </span>
+                <MoneyText amount={p.price} locale={locale} className="shrink-0 text-[15px]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void archiveProduct(p.id)}
+                aria-label={`${t.remove}: ${p.name}`}
+                className="grid w-11 shrink-0 place-items-center text-ink-muted active:bg-bone-strong"
+              >
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3" />
+                </svg>
+              </button>
+            </li>
+          ))}
+          {sorted.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-muted">{t.empty}</li>}
+        </ul>
+      )}
+
+      <SharePanel locale={locale} t={t} products={sorted} />
+    </section>
+  );
+}
+
+function SharePanel({ locale, t, products }: { locale: Locale; t: CatalogStrings; products: LocalProduct[] }) {
+  const settings = useShopSettings();
+  const [shopName, setShopName] = useState("");
+  const [shopPhone, setShopPhone] = useState("");
+  const [lang, setLang] = useState<Locale>(locale);
+  const [msg, setMsg] = useState<string | null>(null);
+  const loaded = useRef(false);
+
+  // Rellena el formulario una sola vez con lo guardado; después manda lo que se teclea.
+  useEffect(() => {
+    if (!settings.ready || loaded.current) return;
+    loaded.current = true;
+    setShopName(settings.shopName === "Hisabna" ? "" : settings.shopName);
+    setShopPhone(settings.shopPhone);
+  }, [settings]);
+
+  useEffect(() => {
+    if (!msg) return;
+    const id = setTimeout(() => setMsg(null), 2500);
+    return () => clearTimeout(id);
+  }, [msg]);
+
+  const phone = normalizePhone(shopPhone);
+  const sellable = products.filter((p) => p.stock === null || p.stock > 0);
+
+  function buildLink(): string | null {
+    if (phone === null) {
+      setMsg(t.needPhone);
+      return null;
+    }
+    if (sellable.length === 0) {
+      setMsg(t.needProducts);
+      return null;
+    }
+    return buildCatalogLink(window.location.origin, lang, {
+      v: 1,
+      n: settings.shopName,
+      p: phone,
+      i: sellable.map((p) => [p.id, p.name, p.price, p.stock]),
+    });
+  }
+
+  async function onCopy() {
+    const link = buildLink();
+    if (link) setMsg((await copyText(link)) ? t.linkCopied : link);
+  }
+
+  function onShare() {
+    const link = buildLink();
+    if (!link) return;
+    const text = `${settings.shopName}\n${t.shareMessage}\n${link}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  }
+
+  return (
+    <div className="mt-6 rounded-card border border-line bg-bone p-3">
+      <h2 className="text-sm font-semibold">{t.shareTitle}</h2>
+      <input
+        value={shopName}
+        onChange={(e) => setShopName(e.target.value)}
+        onBlur={() => void setSetting("shopName", shopName.trim())}
+        placeholder={t.shopName}
+        aria-label={t.shopName}
+        maxLength={80}
+        className={`${inputCls} mt-2 bg-paper`}
+      />
+      <input
+        value={shopPhone}
+        onChange={(e) => setShopPhone(e.target.value)}
+        onBlur={() => void setSetting("shopPhone", phone ?? shopPhone.trim())}
+        inputMode="tel"
+        dir="ltr"
+        placeholder={`${t.shopPhone} · ${t.shopPhoneHint}`}
+        aria-label={t.shopPhone}
+        className={`${inputCls} mt-2 bg-paper`}
+      />
+      <div role="radiogroup" aria-label={t.linkLanguage} className="mt-2 grid grid-cols-3 gap-1.5">
+        {locales.map((l) => (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={lang === l}
+            onClick={() => setLang(l)}
+            className={`min-h-11 rounded-card border text-sm font-medium ${
+              lang === l ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink-muted"
+            }`}
+          >
+            {localeMeta[l].name}
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" onClick={onCopy} className="min-h-[52px] rounded-card border border-line bg-paper text-sm font-semibold active:bg-bone-strong">
+          {t.copyLink}
+        </button>
+        <button type="button" onClick={onShare} className="min-h-[52px] rounded-card bg-payment text-sm font-semibold text-white active:opacity-90">
+          {t.shareWhatsApp}
+        </button>
+      </div>
+      <p role="status" className="min-h-5 break-all pt-1.5 text-sm text-ink-muted">
+        {msg}
+      </p>
+    </div>
+  );
+}

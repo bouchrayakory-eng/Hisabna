@@ -1,0 +1,99 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import type { Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries";
+import { getSupabase } from "@/lib/supabase/client";
+
+const field = "min-h-11 w-full rounded-lg border border-line bg-paper px-3 text-base";
+
+export function SignInForm({ locale, t }: { locale: Locale; t: Dictionary["auth"] }) {
+  const router = useRouter();
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [email, setEmail] = useState<string | null>(null); // sesión actual
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sb = getSupabase();
+    setConfigured(sb !== null);
+    void sb?.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null)).catch(() => {});
+  }, []);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const sb = getSupabase();
+    if (!sb || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { error: err } = await sb.auth.signInWithPassword({ email: form.email.trim(), password: form.password });
+      if (err) setError(err.status && err.status < 500 ? t.invalid : t.generic);
+      else router.push(`/${locale}/accounts`);
+    } catch {
+      setError(t.generic);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    await getSupabase()?.auth.signOut(); // los datos locales NO se borran
+    setEmail(null);
+  }
+
+  return (
+    <section className="mx-auto max-w-sm space-y-4">
+      <h1 className="text-lg font-semibold">{t.title}</h1>
+      {configured === false ? <p className="text-sm text-ink-muted">{t.unconfigured}</p> : null}
+      {email ? (
+        <div className="space-y-3">
+          <p className="text-sm">
+            {t.signedInAs} <bdi dir="ltr">{email}</bdi>
+          </p>
+          <button type="button" onClick={signOut} className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium">
+            {t.signOut}
+          </button>
+        </div>
+      ) : configured ? (
+        <form onSubmit={submit} className="space-y-3">
+          <label className="block space-y-1 text-sm">
+            <span>{t.email}</span>
+            <input
+              type="email"
+              dir="ltr"
+              autoComplete="email"
+              required
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              className={field}
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span>{t.password}</span>
+            <input
+              type="password"
+              dir="ltr"
+              autoComplete="current-password"
+              required
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              className={field}
+            />
+          </label>
+          {error ? (
+            <p role="alert" className="text-sm text-debt">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" disabled={busy} className="min-h-11 w-full rounded-lg bg-ink px-4 text-sm font-medium text-paper disabled:opacity-50">
+            {busy ? t.submitting : t.signIn}
+          </button>
+        </form>
+      ) : null}
+      <p className="text-xs text-ink-muted">{t.localNote}</p>
+    </section>
+  );
+}

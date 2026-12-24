@@ -1,0 +1,150 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { formatPlural, type Dictionary } from "@/i18n/dictionaries";
+import type { Locale } from "@/i18n/config";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { StoreNotice } from "./StoreNotice";
+import { useSync } from "./sync-context";
+
+const icons = {
+  accounts: "M4 6h16M4 12h16M4 18h10",
+  orders: "M6 4h12v16l-3-2-3 2-3-2-3 2V4Zm3 4h6M9 12h6",
+  catalog: "M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z",
+} as const;
+
+const destinations = ["accounts", "orders", "catalog"] as const;
+
+function SyncStatus({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+  const { auth, online, pending, conflicts, syncing, canSync, syncNow, storeIssue, expectSync } = useSync();
+  const s = dict.status;
+  const pendingText = pending > 0 ? formatPlural(locale, s.pending, pending) : null;
+
+  let text: string;
+  let dot: string;
+  if (!online) {
+    text = pendingText ? `${s.offline} · ${pendingText}` : s.offline;
+    dot = "bg-amber";
+  } else if (syncing || pending > 0) {
+    text = pendingText ? `${s.syncing} · ${pendingText}` : s.syncing;
+    dot = "bg-amber";
+  } else {
+    text = s.online;
+    dot = "bg-payment";
+  }
+
+  if (conflicts > 0) {
+    text = `${text} · ${formatPlural(locale, s.conflicts, conflicts)}`;
+    dot = "bg-amber";
+  }
+
+  if (storeIssue === "local_only") text = `${text} · ${dict.storeNotice.localOnly}`;
+
+  // Con tienda en caché y sesión aún por resolver, el botón se reserva (deshabilitado) para que no "salte".
+  const reserveSync = !canSync && auth === "unknown" && expectSync && online;
+
+  return (
+    <div className="flex items-center justify-between gap-2 px-4 text-[11px] text-ink-muted" style={{ height: "var(--status-height)" }}>
+      <div role="status" aria-live="polite" className="flex min-w-0 items-center gap-1.5">
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
+        <span className="truncate">{text}</span>
+      </div>
+      {canSync && online ? (
+        <button
+          type="button"
+          onClick={syncNow}
+          disabled={syncing}
+          className="shrink-0 font-medium text-ink underline underline-offset-2 disabled:opacity-50"
+        >
+          {s.syncNow}
+        </button>
+      ) : reserveSync ? (
+        <button type="button" disabled aria-hidden tabIndex={-1} className="shrink-0 font-medium text-ink underline underline-offset-2 opacity-50">
+          {s.syncNow}
+        </button>
+      ) : auth === "signed_out" && online ? (
+        <Link href={`/${locale}/login`} className="shrink-0 font-medium text-ink underline underline-offset-2">
+          {dict.auth.signIn}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+export function AppShell({
+  locale,
+  dict,
+  children,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+
+  // Página pública de pedido (la abre el cliente final): sin cabecera, estado ni navegación del comercio.
+  if (pathname === `/${locale}/order`) {
+    return <main className="mx-auto min-h-dvh max-w-xl px-4 py-4">{children}</main>;
+  }
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+      <header
+        className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-4"
+        style={{ height: "var(--header-height)" }}
+      >
+        <span className="text-base font-semibold">{dict.appName}</span>
+        <LanguageSwitcher locale={locale} label={dict.language.label} />
+      </header>
+
+      <div className="border-b border-line bg-paper">
+        <SyncStatus locale={locale} dict={dict} />
+      </div>
+      <StoreNotice dict={dict} />
+
+      <main className="flex-1 px-4 py-4" style={{ paddingBottom: "calc(var(--nav-height) + 1.5rem + env(safe-area-inset-bottom))" }}>
+        {children}
+      </main>
+
+      <nav
+        aria-label={dict.nav.label}
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bone"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <ul className="mx-auto flex max-w-xl" style={{ height: "var(--nav-height)" }}>
+          {destinations.map((d) => {
+            const href = `/${locale}/${d}`;
+            const active = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <li key={d} className="flex-1">
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] ${
+                    active ? "font-semibold text-ink" : "text-ink-muted"
+                  }`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={active ? 2 : 1.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d={icons[d]} />
+                  </svg>
+                  {dict.nav[d]}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
+  );
+}
