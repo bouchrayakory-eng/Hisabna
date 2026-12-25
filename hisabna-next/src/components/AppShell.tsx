@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { formatPlural, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
+import { BrandMark } from "./BrandMark";
 import { InstallButton } from "./InstallButton";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SignOutButton } from "./SignOutButton";
@@ -98,7 +99,10 @@ export function AppShell({
         className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-paper safe-x"
         style={{ height: "var(--header-height)" }}
       >
-        <span className="min-w-0 truncate text-base font-semibold">{dict.appName}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <BrandMark size={28} />
+          <span className="truncate text-base font-semibold">{dict.appName}</span>
+        </span>
         <div className="flex shrink-0 items-center gap-1">
           <LanguageSwitcher locale={locale} label={dict.language.label} />
           <SignOutButton dict={dict} />

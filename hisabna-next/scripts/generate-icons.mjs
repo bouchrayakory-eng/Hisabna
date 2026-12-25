@@ -1,78 +1,76 @@
-// Genera iconos PNG base sin dependencias (zlib + CRC propio). Sustituir por arte final cuando exista.
-// Uso: npm run icons
-import { deflateSync } from "node:zlib";
+// Genera los assets de marca a partir de UNA geometría (símbolo recibo + verificación):
+//   public/brand/logo-mark.svg, public/brand/logo-lockup.svg, public/favicon.svg
+//   public/icons/{icon-192,icon-512,icon-512-maskable,apple-touch-icon}.png, public/favicon.ico
+// Rasteriza con sharp (viene como dependencia opcional de Next). Uso: npm run icons
 import { mkdirSync, writeFileSync } from "node:fs";
+import sharp from "sharp";
 
-const BONE = [0xed, 0xe5, 0xd3];
-const INK = [0x27, 0x23, 0x1e];
-const RUST = [0xa8, 0x50, 0x1c];
-const GREEN = [0x2e, 0x5b, 0x3c];
+const EMERALD = "#0F5C4C";
+const IVORY = "#F7F6F2";
+const AMBER = "#D4A23A";
+const INK = "#161817";
 
-const crcTable = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc32 = (buf) => {
-  let c = 0xffffffff;
-  for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-};
-const chunk = (type, data) => {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
-};
+// Símbolo en un lienzo 512x512. Todo cabe en un círculo de radio ~170 (< 205 = zona segura maskable del 80%).
+const symbol = `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M164 120H348V396L322 372L296 396L270 372L244 396L218 372L192 396L164 372Z" stroke="${IVORY}" stroke-width="24"/>
+    <path d="M204 168H308M204 208H268" stroke="${IVORY}" stroke-width="20"/>
+    <path d="M206 284L244 322L312 246" stroke="${AMBER}" stroke-width="30"/>
+  </g>`;
 
-// Dibujo en coordenadas 0..1. Todo el contenido queda dentro del 70% central (zona segura "maskable").
-function colorAt(x, y) {
-  const inRect = (x0, y0, x1, y1) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
-  if (inRect(0.3, 0.3, 0.7, 0.7)) {
-    // hoja de libro de cuentas (hueso) con dos barras: deuda y abono
-    if (inRect(0.37, 0.4, 0.63, 0.47)) return RUST;
-    if (inRect(0.37, 0.53, 0.55, 0.6)) return GREEN;
-    return BONE;
-  }
-  return INK;
-}
+/** radius 112 = cuadrado redondeado; 0 = a sangre (maskable / apple-touch, el sistema aplica su máscara). */
+const mark = (radius) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hisabna">
+  <rect width="512" height="512" rx="${radius}" fill="${EMERALD}"/>
+  ${symbol}
+</svg>
+`;
 
-function png(size) {
-  const stride = size * 3 + 1;
-  const raw = Buffer.alloc(stride * size);
-  for (let y = 0; y < size; y++) {
-    raw[y * stride] = 0;
-    for (let x = 0; x < size; x++) {
-      const [r, g, b] = colorAt((x + 0.5) / size, (y + 0.5) / size);
-      const o = y * stride + 1 + x * 3;
-      raw[o] = r;
-      raw[o + 1] = g;
-      raw[o + 2] = b;
-    }
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // 8 bit
-  ihdr[9] = 2; // RGB
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
+// Lockup: isotipo + rotulación bilingüe. El texto usa fuentes del sistema: para impresión/redes conviene
+// reemplazarlo por una exportación con los textos convertidos a trazos.
+const lockup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 512" role="img" aria-label="Hisabna حسابنا">
+  <rect width="512" height="512" rx="112" fill="${EMERALD}"/>
+  ${symbol}
+  <text x="576" y="268" font-family="'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="132" font-weight="700" textLength="640" lengthAdjust="spacingAndGlyphs" fill="${INK}">HISABNA</text>
+  <text x="576" y="420" font-family="'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif" font-size="140" font-weight="700" fill="${EMERALD}">حسابنا</text>
+</svg>
+`;
 
+mkdirSync("public/brand", { recursive: true });
 mkdirSync("public/icons", { recursive: true });
-const out = {
-  "icon-192.png": 192,
-  "icon-512.png": 512,
-  "icon-maskable-512.png": 512,
-  "apple-touch-icon.png": 180,
-};
-for (const [name, size] of Object.entries(out)) {
-  writeFileSync(`public/icons/${name}`, png(size));
-  console.log("wrote", name);
+writeFileSync("public/brand/logo-mark.svg", mark(112));
+writeFileSync("public/brand/logo-lockup.svg", lockup);
+writeFileSync("public/favicon.svg", mark(112));
+
+const raster = (svg, size) => sharp(Buffer.from(svg), { density: 384 }).resize(size, size).png({ compressionLevel: 9 });
+
+const out = [
+  ["public/icons/icon-192.png", mark(112), 192],
+  ["public/icons/icon-512.png", mark(112), 512],
+  ["public/icons/icon-512-maskable.png", mark(0), 512],
+  ["public/icons/apple-touch-icon.png", mark(0), 180],
+];
+for (const [file, svg, size] of out) {
+  await raster(svg, size).toFile(file);
+  console.log("wrote", file);
 }
+
+// favicon.ico con PNG embebidos (16/32/48): formato ICO válido en todos los navegadores actuales.
+const sizes = [16, 32, 48];
+const pngs = await Promise.all(sizes.map((s) => raster(mark(112), s).toBuffer()));
+const head = Buffer.alloc(6);
+head.writeUInt16LE(1, 2); // tipo: icono
+head.writeUInt16LE(sizes.length, 4);
+let offset = 6 + 16 * sizes.length;
+const dir = sizes.map((s, i) => {
+  const e = Buffer.alloc(16);
+  e[0] = s;
+  e[1] = s;
+  e.writeUInt16LE(1, 4); // planos
+  e.writeUInt16LE(32, 6); // bpp
+  e.writeUInt32LE(pngs[i].length, 8);
+  e.writeUInt32LE(offset, 12);
+  offset += pngs[i].length;
+  return e;
+});
+writeFileSync("public/favicon.ico", Buffer.concat([head, ...dir, ...pngs]));
+console.log("wrote public/favicon.ico");

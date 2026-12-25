@@ -137,7 +137,7 @@ export function QuickCustomerForm({ t, customers, initialName = "", initialPhone
           type="submit"
           disabled={busy || name.trim() === "" || duplicate !== null}
           aria-busy={busy}
-          className="min-h-[52px] flex-1 rounded-card bg-ink text-base font-semibold text-paper disabled:opacity-40"
+          className="min-h-[52px] flex-1 rounded-card bg-primary text-base font-semibold text-primary-ink disabled:opacity-40"
         >
           {busy ? t.saving : t.save}
         </button>

@@ -3,6 +3,7 @@
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-surface: var(--surface);
   --color-bone: var(--bone);
   --color-bone-strong: var(--bone-strong);
   --color-line: var(--border-color);
@@ -11,11 +12,22 @@
   --color-debt: var(--debt);
   --color-debt-soft: var(--debt-soft);
   --color-amber: var(--debt-amber);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-status-pending: var(--status-pending-fg);
+  --color-status-pending-soft: var(--status-pending-bg);
+  --color-status-verified: var(--status-verified-fg);
+  --color-status-verified-soft: var(--status-verified-bg);
+  --color-status-rejected: var(--status-rejected-fg);
+  --color-status-rejected-soft: var(--status-rejected-bg);
+  --color-accent: var(--accent);
   --color-payment: var(--payment);
   --color-payment-soft: var(--payment-soft);
   --radius-card: var(--radius);
-  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Naskh Arabic",
-    "Noto Sans Arabic", Tahoma, sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-arabic: "Noto Sans Arabic", "Segoe UI", "Geeza Pro", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 
 html {

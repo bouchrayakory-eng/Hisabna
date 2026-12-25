@@ -43,7 +43,7 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
                 setCreating(false);
               }
             }}
-            className="min-h-11 flex-1 rounded-card bg-ink px-4 text-sm font-semibold text-paper active:opacity-90 disabled:opacity-50"
+            className="min-h-11 flex-1 rounded-card bg-primary px-4 text-sm font-semibold text-primary-ink active:opacity-90 disabled:opacity-50"
           >
             {creating ? t.creating : t.createStore}
           </button>

@@ -8,7 +8,7 @@
  *
  * Subir VERSION invalida las cachés antiguas.
  */
-const VERSION = "v2";
+const VERSION = "v4";
 const SHELL_CACHE = `hisabna-shell-${VERSION}`;
 const PAGES_CACHE = `hisabna-pages-${VERSION}`;
 const ASSETS_CACHE = `hisabna-assets-${VERSION}`;
@@ -24,6 +24,7 @@ const PRECACHE = [
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/favicon.svg",
   ...LOCALES.flatMap((l) => SCREENS.map((s) => `/${l}/${s}`)),
 ];
 

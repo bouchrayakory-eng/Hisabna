@@ -54,7 +54,7 @@ export function OrdersView({ locale, t, methods }: { locale: Locale; t: OrdersSt
         <button
           type="button"
           onClick={() => setImporting(true)}
-          className="min-h-11 shrink-0 rounded-card bg-ink px-4 text-sm font-semibold text-paper active:opacity-90"
+          className="min-h-11 shrink-0 rounded-card bg-primary px-4 text-sm font-semibold text-primary-ink active:opacity-90"
         >
           {t.importButton}
         </button>

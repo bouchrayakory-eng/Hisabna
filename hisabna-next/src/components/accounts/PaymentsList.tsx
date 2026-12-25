@@ -114,7 +114,7 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
         >
           {p.filterBankilyPending}
           {bankilyPendingCount > 0 && (
-            <span className="rounded-full bg-amber px-1.5 text-[11px] font-bold leading-5 tabular-nums text-white">{bankilyPendingCount}</span>
+            <span className="rounded-full bg-amber px-1.5 text-[11px] font-bold leading-5 tabular-nums text-ink">{bankilyPendingCount}</span>
           )}
         </button>
       </div>
@@ -147,7 +147,7 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
                       <>
                         <span aria-hidden>·</span>
                         {/* payment_ref siempre LTR, también en árabe. */}
-                        <span dir="ltr" className="max-w-full truncate font-mono tabular-nums [unicode-bidi:isolate]">
+                        <span dir="ltr" className="code max-w-full truncate">
                           {e.referenceCode}
                         </span>
                       </>
@@ -171,7 +171,7 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
                       type="button"
                       disabled={busy}
                       onClick={() => run(e.id, () => updatePaymentRef(e.id, editing.value))}
-                      className="min-h-11 rounded-card bg-ink px-3 text-sm font-semibold text-paper disabled:opacity-40"
+                      className="min-h-11 rounded-card bg-primary px-3 text-sm font-semibold text-primary-ink disabled:opacity-40"
                     >
                       {p.saveRef}
                     </button>
@@ -219,7 +219,7 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
                     {!errors[e.id] && syncMsg && e.referenceCode && (
                       <>
                         {" "}
-                        <bdi dir="ltr" className="font-mono font-semibold tabular-nums">
+                        <bdi dir="ltr" className="code font-semibold">
                           {e.referenceCode}
                         </bdi>
                       </>

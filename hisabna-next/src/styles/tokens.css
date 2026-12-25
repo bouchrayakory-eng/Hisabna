@@ -1,27 +1,43 @@
-/* Tokens de diseño de Hisabna. Única fuente de verdad de color/borde. */
+/* Tokens de diseño de Hisabna. Única fuente de verdad de color/borde/forma. */
 :root {
   /* Superficies */
-  --paper: #f6f0e4;        /* fondo papel cálido */
-  --bone: #ede5d3;         /* superficie hueso (tarjetas, barras) */
-  --bone-strong: #e4dac4;  /* hueso pulsado / hover */
+  --paper: #f7f6f2;        /* fondo cálido de la app */
+  --surface: #ffffff;      /* tarjetas, listas, barras */
+  --surface-strong: #efede6; /* superficie pulsada / hover */
+  --bone: var(--surface);               /* alias histórico de "surface" */
+  --bone-strong: var(--surface-strong); /* alias histórico */
 
   /* Línea */
   --border-width: 1px;
-  --border-color: #d6cab1;
+  --border-color: #e6e3dc;
   --border: var(--border-width) solid var(--border-color);
 
   /* Texto */
-  --ink: #27231e;          /* carbón principal */
-  --ink-muted: #6b6356;
+  --ink: #161817;
+  --ink-muted: #5b615e;
 
-  /* Semántica de deuda (ámbar / óxido) */
-  --debt: #a8501c;         /* óxido: importes adeudados */
-  --debt-soft: #f0dcc0;    /* ámbar suave: fondos de aviso */
-  --debt-amber: #c98a1b;   /* ámbar: pendientes/avisos */
+  /* Marca */
+  --primary: #0f5c4c;
+  --primary-ink: #ffffff;  /* texto sobre primario */
+  --primary-soft: #dcebe6;
 
-  /* Semántica de abono (verde bosque) */
-  --payment: #2e5b3c;
-  --payment-soft: #d9e6d8;
+  /* Deuda (óxido): importes adeudados */
+  --debt: #a8501c;
+  --accent: #d4a23a;       /* dorado de marca: recibo/verificación, indicadores de atención */
+  --debt-amber: var(--accent);
+
+  /* Estados de pago: color de texto + fondo suave (contraste >= 4.5:1) */
+  --status-pending-fg: #8a5a12;   /* pending_verification */
+  --status-pending-bg: #f6e7c8;
+  --status-verified-fg: var(--primary);   /* verified */
+  --status-verified-bg: var(--primary-soft);
+  --status-rejected-fg: #8f2d2d;  /* rejected */
+  --status-rejected-bg: #f4e1de;
+
+  /* Alias semánticos ya usados por los componentes */
+  --debt-soft: var(--status-pending-bg);
+  --payment: var(--primary);
+  --payment-soft: var(--primary-soft);
 
   /* Geometría */
   --radius: 0.75rem;

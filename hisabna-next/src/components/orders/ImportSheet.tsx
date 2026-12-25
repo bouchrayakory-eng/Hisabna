@@ -140,7 +140,7 @@ export function ImportSheet({ locale, t, onClose, onImported }: Props) {
         onClick={save}
         disabled={!parsed || busy || (rec?.needsReview === true && !reviewed)}
         aria-busy={busy}
-        className="mt-3 min-h-[52px] w-full rounded-card bg-ink text-base font-semibold text-paper disabled:opacity-40"
+        className="mt-3 min-h-[52px] w-full rounded-card bg-primary text-base font-semibold text-primary-ink disabled:opacity-40"
       >
         {busy ? t.saving : t.importAction}
       </button>

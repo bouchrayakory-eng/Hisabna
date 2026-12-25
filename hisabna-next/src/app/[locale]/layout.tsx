@@ -15,7 +15,7 @@ export function generateStaticParams() {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#f6f0e4",
+  themeColor: "#0f5c4c",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -25,7 +25,14 @@ export const metadata: Metadata = {
   title: { default: "Hisabna", template: "%s · Hisabna" },
   applicationName: "Hisabna",
   manifest: "/manifest.json",
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
   appleWebApp: { capable: true, title: "Hisabna", statusBarStyle: "default" },
 };
 

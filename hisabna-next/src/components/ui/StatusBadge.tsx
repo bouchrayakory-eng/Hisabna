@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 export type BadgeTone = "pending" | "ok" | "rejected" | "partial";
 
 const toneClass: Record<BadgeTone, string> = {
-  pending: "bg-debt-soft text-debt",
-  ok: "bg-payment-soft text-payment",
-  rejected: "bg-bone-strong text-ink-muted",
+  pending: "bg-status-pending-soft text-status-pending",
+  ok: "bg-status-verified-soft text-status-verified",
+  rejected: "bg-status-rejected-soft text-status-rejected",
   partial: "bg-amber/20 text-ink",
 };
 

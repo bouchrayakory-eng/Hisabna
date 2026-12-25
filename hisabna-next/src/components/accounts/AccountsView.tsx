@@ -80,7 +80,7 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
               >
                 {k === "customers" ? t.payments.tabCustomers : t.payments.tabPayments}
                 {k === "payments" && pendingPayments > 0 && (
-                  <span className="rounded-full bg-amber px-1.5 text-[11px] font-bold leading-5 text-white">{pendingPayments}</span>
+                  <span className="rounded-full bg-amber px-1.5 text-[11px] font-bold leading-5 tabular-nums text-ink">{pendingPayments}</span>
                 )}
               </button>
             );
@@ -151,7 +151,7 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
           <button
             type="button"
             onClick={() => setSheet({ customerId: null })}
-            className="pointer-events-auto flex min-h-[52px] items-center gap-1.5 rounded-full bg-ink px-5 text-base font-semibold text-paper shadow-lg active:opacity-90"
+            className="pointer-events-auto flex min-h-[52px] items-center gap-1.5 rounded-full bg-primary px-5 text-base font-semibold text-primary-ink shadow-lg active:opacity-90"
           >
             <span aria-hidden className="text-xl leading-none">
               +

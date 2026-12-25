@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { BrandMark } from "@/components/BrandMark";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { getSupabase } from "@/lib/supabase/client";
@@ -46,6 +47,7 @@ export function SignInForm({ locale, t }: { locale: Locale; t: Dictionary["auth"
 
   return (
     <section className="mx-auto max-w-sm space-y-4">
+      <BrandMark size={56} />
       <h1 className="text-lg font-semibold">{t.title}</h1>
       {configured === false ? <p className="text-sm text-ink-muted">{t.unconfigured}</p> : null}
       {email ? (
@@ -88,7 +90,7 @@ export function SignInForm({ locale, t }: { locale: Locale; t: Dictionary["auth"
               {error}
             </p>
           ) : null}
-          <button type="submit" disabled={busy} className="min-h-11 w-full rounded-lg bg-ink px-4 text-sm font-medium text-paper disabled:opacity-50">
+          <button type="submit" disabled={busy} className="min-h-11 w-full rounded-lg bg-primary px-4 text-sm font-medium text-primary-ink disabled:opacity-50">
             {busy ? t.submitting : t.signIn}
           </button>
         </form>

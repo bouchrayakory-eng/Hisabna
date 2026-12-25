@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hisabna">
+  <rect width="512" height="512" rx="112" fill="#0F5C4C"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M164 120H348V396L322 372L296 396L270 372L244 396L218 372L192 396L164 372Z" stroke="#F7F6F2" stroke-width="24"/>
+    <path d="M204 168H308M204 208H268" stroke="#F7F6F2" stroke-width="20"/>
+    <path d="M206 284L244 322L312 246" stroke="#D4A23A" stroke-width="30"/>
+  </g>
+</svg>

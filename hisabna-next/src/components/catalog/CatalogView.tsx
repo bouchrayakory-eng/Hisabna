@@ -165,7 +165,7 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
           {error}
         </p>
         <div className="flex gap-2">
-          <button type="submit" className="min-h-[52px] flex-1 rounded-card bg-ink text-base font-semibold text-paper active:opacity-90">
+          <button type="submit" className="min-h-[52px] flex-1 rounded-card bg-primary text-base font-semibold text-primary-ink active:opacity-90">
             {editingId ? t.saveChanges : t.add}
           </button>
           {editingId && (
