@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MoneyText } from "@/components/MoneyText";
+import { StatusBadge, type BadgeTone } from "@/components/ui/StatusBadge";
 import { localeMeta, type Locale } from "@/i18n/config";
 import type { AccountsStrings } from "@/i18n/dictionaries";
 import { entryStatus, getDb, watch, type LocalLedgerEntry, type PaymentStatus } from "@/lib/offline/db";
@@ -25,10 +26,10 @@ async function currentUserId(): Promise<string | undefined> {
   }
 }
 
-const badgeClass: Record<PaymentStatus, string> = {
-  pending_verification: "bg-debt-soft text-debt",
-  verified: "bg-payment-soft text-payment",
-  rejected: "bg-bone-strong text-ink-muted",
+const badgeTone: Record<PaymentStatus, BadgeTone> = {
+  pending_verification: "pending",
+  verified: "ok",
+  rejected: "rejected",
 };
 
 /** Pagos digitales (todo lo que no es efectivo): los pendientes arriba, para comprobarlos en la app del operador. */
@@ -130,27 +131,29 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
                 : p.syncErrors.other
               : null;
             return (
-              <li key={e.id} className="px-3 py-2.5">
+              <li key={e.id} className="px-3 py-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <bdi className="block truncate text-[15px] font-medium leading-tight">{data.names[e.customerId] ?? "—"}</bdi>
-                    <span className="block text-xs leading-tight text-ink-muted">
-                      {e.method ? t.methods[e.method] : ""} ·{" "}
-                      <span dir="ltr" className="inline-block tabular-nums [unicode-bidi:isolate]">
-                        {fmt.format(e.createdAt)}
-                      </span>
+                  <bdi className="min-w-0 truncate text-base font-semibold leading-tight">{data.names[e.customerId] ?? "—"}</bdi>
+                  <MoneyText amount={e.amount} locale={locale} tone={status === "verified" ? "payment" : "neutral"} className="shrink-0 text-base font-semibold" />
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-3">
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs leading-5 text-ink-muted">
+                    {e.method && <span>{t.methods[e.method]}</span>}
+                    <span aria-hidden>·</span>
+                    <span dir="ltr" className="tabular-nums [unicode-bidi:isolate]">
+                      {fmt.format(e.createdAt)}
                     </span>
                     {e.referenceCode && (
-                      // payment_ref siempre LTR, también en árabe.
-                      <span dir="ltr" className="mt-0.5 inline-block font-mono text-xs tabular-nums [unicode-bidi:isolate]">
-                        {e.referenceCode}
-                      </span>
+                      <>
+                        <span aria-hidden>·</span>
+                        {/* payment_ref siempre LTR, también en árabe. */}
+                        <span dir="ltr" className="max-w-full truncate font-mono tabular-nums [unicode-bidi:isolate]">
+                          {e.referenceCode}
+                        </span>
+                      </>
                     )}
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <MoneyText amount={e.amount} locale={locale} tone={status === "verified" ? "payment" : "neutral"} className="text-[15px]" />
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeClass[status]}`}>{p.status[status]}</span>
-                  </div>
+                  </p>
+                  <StatusBadge tone={badgeTone[status]}>{p.status[status]}</StatusBadge>
                 </div>
 
                 {isEditing && (
@@ -179,31 +182,34 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
                 )}
 
                 {pending && !isEditing && (
-                  <div className="mt-2 grid grid-cols-[1fr_1fr_auto] gap-2">
+                  <div className="mt-3">
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => act(e.id, "verified")}
-                      className="min-h-11 rounded-card bg-payment text-sm font-semibold text-white disabled:opacity-40"
+                      className="min-h-12 w-full rounded-card bg-payment text-sm font-semibold text-white active:opacity-90 disabled:opacity-40"
                     >
                       {p.confirm}
                     </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => act(e.id, "rejected")}
-                      className="min-h-11 rounded-card border border-line bg-paper text-sm font-semibold text-debt disabled:opacity-40"
-                    >
-                      {p.reject}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setEditing({ id: e.id, value: e.referenceCode ?? "" })}
-                      className="min-h-11 px-2 text-sm underline"
-                    >
-                      {p.editRef}
-                    </button>
+                    {/* Rechazar queda lejos y en segundo plano: menos toques por error. */}
+                    <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setEditing({ id: e.id, value: e.referenceCode ?? "" })}
+                        className="min-h-11 px-1 text-sm underline underline-offset-2 disabled:opacity-40"
+                      >
+                        {p.editRef}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => act(e.id, "rejected")}
+                        className="min-h-11 rounded-card border border-line px-4 text-sm font-medium text-ink-muted active:bg-bone-strong disabled:opacity-40"
+                      >
+                        {p.reject}
+                      </button>
+                    </div>
                   </div>
                 )}
 

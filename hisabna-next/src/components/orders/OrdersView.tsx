@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MoneyText } from "@/components/MoneyText";
+import { StatusBadge, type BadgeTone } from "@/components/ui/StatusBadge";
 import type { Locale } from "@/i18n/config";
 import type { AccountsStrings, OrdersStrings } from "@/i18n/dictionaries";
 import { getDb, watch, type LocalCustomer, type LocalOrder } from "@/lib/offline/db";
@@ -12,11 +13,7 @@ import { OrderSheet } from "./OrderSheet";
 type Filter = "all" | OrderStatus;
 const FILTERS: Filter[] = ["all", "pending", "partial", "paid"];
 
-const badge: Record<OrderStatus, string> = {
-  pending: "bg-debt-soft text-debt",
-  partial: "bg-amber/20 text-ink",
-  paid: "bg-payment-soft text-payment",
-};
+const badgeTone: Record<OrderStatus, BadgeTone> = { pending: "pending", partial: "partial", paid: "ok" };
 
 export function OrdersView({ locale, t, methods }: { locale: Locale; t: OrdersStrings; methods: AccountsStrings["methods"] }) {
   const [orders, setOrders] = useState<LocalOrder[] | null>(null);
@@ -57,7 +54,7 @@ export function OrdersView({ locale, t, methods }: { locale: Locale; t: OrdersSt
         <button
           type="button"
           onClick={() => setImporting(true)}
-          className="min-h-11 rounded-card border border-line bg-bone px-3 text-sm font-semibold active:bg-bone-strong"
+          className="min-h-11 shrink-0 rounded-card bg-ink px-4 text-sm font-semibold text-paper active:opacity-90"
         >
           {t.importButton}
         </button>
@@ -95,7 +92,7 @@ export function OrdersView({ locale, t, methods }: { locale: Locale; t: OrdersSt
                   className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2 text-start active:bg-bone-strong"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-medium leading-tight">{customerName(o)}</span>
+                    <span className="block truncate text-base font-semibold leading-tight">{customerName(o)}</span>
                     <span className="block truncate text-xs leading-tight text-ink-muted">
                       {o.lines.map((l, i) => (
                         <span key={i}>
@@ -109,10 +106,8 @@ export function OrdersView({ locale, t, methods }: { locale: Locale; t: OrdersSt
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-0.5">
-                    <MoneyText amount={o.total} locale={locale} className="text-[15px]" />
-                    <span className={`rounded-full px-2 text-[11px] font-semibold leading-5 ${badge[st]}`}>
-                      {o.settlement === "credit" ? t.credit : t.filters[st]}
-                    </span>
+                    <MoneyText amount={o.total} locale={locale} className="text-base font-semibold" />
+                    <StatusBadge tone={badgeTone[st]}>{o.settlement === "credit" ? t.credit : t.filters[st]}</StatusBadge>
                   </span>
                 </button>
               </li>

@@ -206,7 +206,7 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
               type="button"
               onClick={() => void onArchive(confirming)}
               disabled={archiving}
-              className="min-h-[52px] rounded-card bg-debt text-sm font-semibold text-white active:opacity-90 disabled:opacity-50"
+              className="min-h-[52px] rounded-card border border-debt bg-paper text-sm font-semibold text-debt active:bg-debt-soft disabled:opacity-50"
             >
               {t.confirmArchive}
             </button>
@@ -224,9 +224,9 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
                 className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-start active:bg-bone-strong"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-medium leading-tight">{p.name}</span>
+                  <span className="block truncate text-base font-semibold leading-tight">{p.name}</span>
                   {p.stock !== null && (
-                    <span className={`block text-xs leading-tight ${p.stock === 0 ? "text-debt" : "text-ink-muted"}`}>
+                    <span className={`block text-xs leading-tight tabular-nums ${p.stock === 0 ? "text-debt" : "text-ink-muted"}`}>
                       {p.stock === 0 ? t.outOfStock : t.inStock.replace("{count}", String(p.stock))}
                     </span>
                   )}
@@ -237,10 +237,10 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
                 type="button"
                 onClick={() => setConfirming(p)}
                 aria-label={`${t.remove}: ${p.name}`}
-                className="grid w-11 shrink-0 place-items-center text-ink-muted active:bg-bone-strong"
+                className="grid w-11 shrink-0 place-items-center text-ink-muted/60 active:bg-bone-strong active:text-ink"
               >
                 <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3" />
+                  <path d="M4 5h16v4H4V5Zm1 4v10h14V9M10 13h4" />
                 </svg>
               </button>
             </li>

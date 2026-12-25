@@ -20,15 +20,15 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
 
   if (storeIssue !== "store_conflict" && storeIssue !== "no_store") return null;
 
-  const btn = "rounded-md border border-line px-3 py-2 text-sm font-medium disabled:opacity-50";
+  const btn = "min-h-11 rounded-card border border-line px-3 text-sm font-medium active:bg-bone-strong disabled:opacity-50";
 
   if (storeIssue === "no_store") {
     return (
-      <section role="status" className="border-b border-line bg-bone px-4 py-3 text-sm">
+      <section role="status" className="border-b border-s-4 border-b-line border-s-amber bg-debt-soft/40 px-4 py-3 text-sm">
         <p className="font-semibold">{t.noStoreTitle}</p>
         <p className="mt-1 text-ink-muted">{t.noStoreBody}</p>
-        <p className="mt-1 font-medium">{t.noStoreLocalNote}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <p className="mt-1 text-xs text-ink-muted">{t.noStoreLocalNote}</p>
+        <div className="mt-3 flex items-center gap-3">
           <button
             type="button"
             disabled={creating}
@@ -43,11 +43,16 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
                 setCreating(false);
               }
             }}
-            className={`${btn} bg-ink text-paper`}
+            className="min-h-11 flex-1 rounded-card bg-ink px-4 text-sm font-semibold text-paper active:opacity-90 disabled:opacity-50"
           >
             {creating ? t.creating : t.createStore}
           </button>
-          <button type="button" onClick={retryStore} disabled={creating} className={btn}>
+          <button
+            type="button"
+            onClick={retryStore}
+            disabled={creating}
+            className="min-h-11 shrink-0 px-1 text-sm underline underline-offset-2 disabled:opacity-50"
+          >
             {t.retry}
           </button>
         </div>
@@ -74,7 +79,7 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
   };
 
   return (
-    <section role="alert" className="border-b border-line bg-bone px-4 py-3 text-sm">
+    <section role="alert" className="border-b border-s-4 border-b-line border-s-amber bg-debt-soft/40 px-4 py-3 text-sm">
       <p className="font-semibold">{t.conflictTitle}</p>
       <p className="mt-1 text-ink-muted">{t.conflictBody}</p>
       {confirming ? (

@@ -48,7 +48,7 @@ function SyncStatus({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   const reserveSync = !canSync && auth === "unknown" && expectSync && online;
 
   return (
-    <div className="flex items-center justify-between gap-2 px-4 text-[11px] text-ink-muted" style={{ height: "var(--status-height)" }}>
+    <div className="safe-x flex items-center justify-between gap-2 text-[11px] text-ink-muted" style={{ height: "var(--status-height)" }}>
       <div role="status" aria-live="polite" className="flex min-w-0 items-center gap-1.5">
         <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
         <span className="truncate">{text}</span>
@@ -95,7 +95,7 @@ export function AppShell({
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <header
-        className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-paper px-4"
+        className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-paper safe-x"
         style={{ height: "var(--header-height)" }}
       >
         <span className="min-w-0 truncate text-base font-semibold">{dict.appName}</span>
@@ -110,7 +110,7 @@ export function AppShell({
       </div>
       <StoreNotice dict={dict} />
 
-      <main className="flex-1 px-4 py-4" style={{ paddingBottom: "calc(var(--nav-height) + 1.5rem + env(safe-area-inset-bottom))" }}>
+      <main className="safe-x flex-1 py-4" style={{ paddingBottom: "calc(var(--nav-height) + 1.5rem + env(safe-area-inset-bottom))" }}>
         {children}
       </main>
 

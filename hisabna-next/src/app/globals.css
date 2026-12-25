@@ -19,6 +19,8 @@
 }
 
 html {
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
   background: var(--paper);
   color: var(--ink);
   -webkit-text-size-adjust: 100%;
@@ -29,10 +31,13 @@ body {
   font-family: var(--font-sans);
   background: var(--paper);
   overscroll-behavior-y: none;
+  /* Cifras de ancho fijo: saldos, contadores y fechas no "bailan" al actualizarse. */
+  font-variant-numeric: tabular-nums;
 }
 
-html[lang="ar"] body {
-  line-height: 1.7;
+/* Cabecera, contenido y barra inferior respetan los recortes laterales (PWA standalone, horizontal). */
+.safe-x {
+  padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
 }
 
 .hairline {
