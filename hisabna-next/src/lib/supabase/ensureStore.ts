@@ -15,5 +15,8 @@ export async function ensureStore(userId: string, name: string, api: StoresApi):
   if ((await api.listIds(userId)).length > 0) return "already_linked";
   const clean = name.trim().replace(/\s+/g, " ").slice(0, 80);
   await api.insert({ owner_id: userId, name: clean === "" ? "Hisabna" : clean });
+  // Si el INSERT pasó pero el SELECT no ve la fila (política stores_select / owner_id distinto), la UI
+  // volvería a "sin tienda" en bucle: se falla aquí con un error explícito.
+  if ((await api.listIds(userId)).length === 0) throw new Error("store_not_visible");
   return "created";
 }

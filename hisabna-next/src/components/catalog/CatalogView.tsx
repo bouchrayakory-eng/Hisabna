@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MoneyText } from "@/components/MoneyText";
+import { Sheet } from "@/components/ui/Sheet";
 import { locales, localeMeta, type Locale } from "@/i18n/config";
 import type { CatalogStrings } from "@/i18n/dictionaries";
 import { getDb, watch, type LocalProduct } from "@/lib/offline/db";
@@ -35,8 +36,22 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 
+  // Producto pendiente de confirmar: nada se archiva hasta pulsar "Archivar".
+  const [confirming, setConfirming] = useState<LocalProduct | null>(null);
+  const [archiving, setArchiving] = useState(false);
+
   async function onArchive(p: LocalProduct) {
-    await archiveProduct(p.id);
+    if (archiving) return;
+    setArchiving(true);
+    try {
+      await archiveProduct(p.id);
+    } catch {
+      setError(t.errors.generic);
+      return;
+    } finally {
+      setArchiving(false);
+      setConfirming(null);
+    }
     if (editingId === p.id) resetForm();
     clearTimeout(undoTimer.current);
     setUndo({ id: p.id, name: p.name });
@@ -170,6 +185,35 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
         </div>
       )}
 
+      {confirming && (
+        <Sheet title={t.confirmArchiveTitle} closeLabel={t.cancel} onClose={() => setConfirming(null)} busy={archiving}>
+          <p className="text-sm text-ink-muted">
+            <bdi className="font-semibold text-ink">{confirming.name}</bdi>
+            <br />
+            {t.confirmArchiveBody.replace("{name}", confirming.name)}
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setConfirming(null)}
+              disabled={archiving}
+              className="min-h-[52px] rounded-card border border-line text-sm font-semibold active:bg-bone-strong disabled:opacity-50"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => void onArchive(confirming)}
+              disabled={archiving}
+              className="min-h-[52px] rounded-card bg-debt text-sm font-semibold text-white active:opacity-90 disabled:opacity-50"
+            >
+              {t.confirmArchive}
+            </button>
+          </div>
+        </Sheet>
+      )}
+
       {products !== null && (
         <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-bone">
           {sorted.map((p) => (
@@ -191,7 +235,7 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
               </button>
               <button
                 type="button"
-                onClick={() => void onArchive(p)}
+                onClick={() => setConfirming(p)}
                 aria-label={`${t.remove}: ${p.name}`}
                 className="grid w-11 shrink-0 place-items-center text-ink-muted active:bg-bone-strong"
               >

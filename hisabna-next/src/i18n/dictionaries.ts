@@ -59,6 +59,11 @@ export type CatalogStrings = {
   /** Aviso tras archivar (baja lógica); usa {name}. */
   archived: string;
   undo: string;
+  /** Diálogo de confirmación antes de archivar. */
+  confirmArchiveTitle: string;
+  /** Usa {name}; aclara que el historial de pedidos se conserva. */
+  confirmArchiveBody: string;
+  confirmArchive: string;
   title: string;
   hint: string;
   addTitle: string;
@@ -461,6 +466,9 @@ const es: Dictionary = {
       cancel: "Cancelar",
       archived: "«{name}» archivado",
       undo: "Deshacer",
+      confirmArchiveTitle: "¿Archivar producto?",
+      confirmArchiveBody: "«{name}» dejará de aparecer en el catálogo y en el enlace de pedido. Los pedidos anteriores no cambian y puedes deshacerlo unos segundos.",
+      confirmArchive: "Archivar",
       remove: "Quitar",
       empty: "Aún no hay productos.",
       outOfStock: "Agotado",
@@ -699,6 +707,9 @@ const fr: Dictionary = {
       cancel: "Annuler",
       archived: "« {name} » archivé",
       undo: "Annuler",
+      confirmArchiveTitle: "Archiver le produit ?",
+      confirmArchiveBody: "« {name} » n'apparaîtra plus dans le catalogue ni dans le lien de commande. Les commandes passées ne changent pas et vous pouvez annuler quelques secondes.",
+      confirmArchive: "Archiver",
       remove: "Retirer",
       empty: "Aucun produit pour l'instant.",
       outOfStock: "Épuisé",
@@ -949,6 +960,9 @@ const ar: Dictionary = {
       cancel: "إلغاء",
       archived: "تمت أرشفة «{name}»",
       undo: "تراجع",
+      confirmArchiveTitle: "أرشفة المنتج؟",
+      confirmArchiveBody: "لن يظهر «{name}» بعد الآن في الكتالوج ولا في رابط الطلب. الطلبات السابقة لا تتغير ويمكنك التراجع خلال ثوانٍ.",
+      confirmArchive: "أرشفة",
       remove: "حذف",
       empty: "لا توجد منتجات بعد.",
       outOfStock: "نفد",
