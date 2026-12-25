@@ -4,11 +4,11 @@
  *  - Navegaciones y payloads RSC (páginas): network-first con timeout; si falla, caché; si no hay, /offline.html.
  *  - /_next/static/* e iconos (inmutables, con hash): cache-first.
  *  - Resto de GET del mismo origen: stale-while-revalidate.
- *  - Todo lo que no sea GET, o sea de otro origen o /api/: no se toca (la cola de escrituras vive en la app).
+ *  - Todo lo que no sea GET, de otro origen (Supabase) o /api|auth|rest|storage/: no se toca (la cola de escrituras vive en la app).
  *
  * Subir VERSION invalida las cachés antiguas.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `hisabna-shell-${VERSION}`;
 const PAGES_CACHE = `hisabna-pages-${VERSION}`;
 const ASSETS_CACHE = `hisabna-assets-${VERSION}`;
@@ -27,12 +27,27 @@ const PRECACHE = [
   ...LOCALES.flatMap((l) => SCREENS.map((s) => `/${l}/${s}`)),
 ];
 
+// Descubre los /_next/static/* que referencian las páginas precacheadas (JS, CSS, fuentes) y los guarda:
+// así la primera apertura offline funciona aunque el usuario no haya visitado cada pantalla.
+async function precacheStaticAssets(shell) {
+  const assets = await caches.open(ASSETS_CACHE);
+  const urls = new Set();
+  for (const req of await shell.keys()) {
+    const res = await shell.match(req);
+    if (!res || !(res.headers.get("content-type") || "").includes("text/html")) continue;
+    const html = await res.clone().text();
+    for (const m of html.matchAll(/\/_next\/static\/[^"'\s\\)]+/g)) urls.add(m[0]);
+  }
+  await Promise.allSettled([...urls].map((u) => assets.add(u)));
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
       // allSettled: un recurso que falle no debe impedir instalar el SW.
       await Promise.allSettled(PRECACHE.map((url) => cache.add(url)));
+      await precacheStaticAssets(cache);
       await self.skipWaiting();
     })(),
   );
@@ -107,7 +122,8 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname === "/sw.js") return;
+  // Nunca cachear API ni Supabase (también si se sirviera por proxy del mismo origen): sesiones y cola de sync.
+  if (/^\/(api|auth|rest|storage|realtime|functions)\//.test(url.pathname) || url.pathname === "/sw.js") return;
 
   const isPage = request.mode === "navigate" || request.headers.get("RSC") === "1";
   if (isPage) {

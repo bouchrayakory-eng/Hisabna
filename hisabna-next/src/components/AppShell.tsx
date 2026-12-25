@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { formatPlural, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
+import { InstallButton } from "./InstallButton";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SignOutButton } from "./SignOutButton";
 import { StoreNotice } from "./StoreNotice";
@@ -51,6 +52,7 @@ function SyncStatus({ locale, dict }: { locale: Locale; dict: Dictionary }) {
       <div role="status" aria-live="polite" className="flex min-w-0 items-center gap-1.5">
         <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
         <span className="truncate">{text}</span>
+        <InstallButton label={s.install} />
       </div>
       {canSync && online ? (
         <button

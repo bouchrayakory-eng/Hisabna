@@ -218,7 +218,7 @@ export type AccountsStrings = {
 export type Dictionary = {
   appName: string;
   nav: { accounts: string; orders: string; catalog: string; label: string };
-  status: { online: string; offline: string; syncing: string; pending: Plural; conflicts: Plural; syncNow: string };
+  status: { online: string; offline: string; syncing: string; pending: Plural; conflicts: Plural; syncNow: string; install: string };
   language: { label: string };
   storeNotice: StoreNoticeStrings;
   auth: {
@@ -257,6 +257,7 @@ const es: Dictionary = {
     pending: { one: "{count} pendiente", other: "{count} pendientes" },
     conflicts: { one: "{count} por revisar", other: "{count} por revisar" },
     syncNow: "Sincronizar",
+    install: "Instalar",
   },
   language: { label: "Idioma" },
   storeNotice: {
@@ -482,6 +483,7 @@ const fr: Dictionary = {
     pending: { one: "{count} en attente", other: "{count} en attente" },
     conflicts: { one: "{count} à vérifier", other: "{count} à vérifier" },
     syncNow: "Synchroniser",
+    install: "Installer",
   },
   language: { label: "Langue" },
   storeNotice: {
@@ -720,6 +722,7 @@ const ar: Dictionary = {
       other: "{count} عملية للمراجعة",
     },
     syncNow: "مزامنة",
+    install: "تثبيت",
   },
   language: { label: "اللغة" },
   storeNotice: {
