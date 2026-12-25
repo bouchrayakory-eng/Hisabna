@@ -6,7 +6,10 @@ import { localeMeta, type Locale } from "@/i18n/config";
 import type { AccountsStrings } from "@/i18n/dictionaries";
 import { entryStatus, getDb, watch, type LocalLedgerEntry, type PaymentStatus } from "@/lib/offline/db";
 import { RecordLedgerError, setPaymentStatus, updatePaymentRef } from "@/lib/offline/ledger";
+import { applyPaymentFilter, isBankilyPending, type PaymentFilter } from "@/lib/paymentFilter";
+import { SYNC_OWNER_KEY } from "@/lib/supabase/activeStore";
 import { getSupabase } from "@/lib/supabase/client";
+import { useSync } from "@/components/sync-context";
 
 type Data = { entries: LocalLedgerEntry[]; names: Record<string, string> };
 
@@ -35,6 +38,19 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
   const [editing, setEditing] = useState<{ id: string; value: string } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<PaymentFilter>("all");
+  const { auth } = useSync();
+  // Tienda dueña de los datos locales: si cambia (o se cierra sesión) el filtro vuelve a "todos".
+  const [ownerStore, setOwnerStore] = useState<string | null>(null);
+  useEffect(
+    () => watch(() => getDb().settings.get(SYNC_OWNER_KEY), (row) => setOwnerStore(row?.value ?? null)),
+    [],
+  );
+  useEffect(() => {
+    setFilter("all");
+    setEditing(null);
+    setErrors({});
+  }, [auth, ownerStore]);
 
   useEffect(
     () =>
@@ -49,14 +65,16 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
     [],
   );
 
+  const bankilyPendingCount = useMemo(() => (data?.entries ?? []).filter(isBankilyPending).length, [data]);
+
   const rows = useMemo(
     () =>
-      [...(data?.entries ?? [])].sort((a, b) => {
+      [...applyPaymentFilter(data?.entries ?? [], filter)].sort((a, b) => {
         const pa = entryStatus(a) === "pending_verification" ? 0 : 1;
         const pb = entryStatus(b) === "pending_verification" ? 0 : 1;
         return pa - pb || b.createdAt - a.createdAt;
       }),
-    [data],
+    [data, filter],
   );
 
   const fmt = useMemo(
@@ -84,6 +102,21 @@ export function PaymentsList({ locale, t }: { locale: Locale; t: AccountsStrings
   return (
     <div className="mt-3">
       <p className="text-xs text-ink-muted">{p.listHint}</p>
+      <div className="mt-2 flex">
+        <button
+          type="button"
+          aria-pressed={filter === "bankily_pending"}
+          onClick={() => setFilter((f) => (f === "bankily_pending" ? "all" : "bankily_pending"))}
+          className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium ${
+            filter === "bankily_pending" ? "border-ink bg-ink text-paper" : "border-line bg-bone text-ink-muted active:bg-bone-strong"
+          }`}
+        >
+          {p.filterBankilyPending}
+          {bankilyPendingCount > 0 && (
+            <span className="rounded-full bg-amber px-1.5 text-[11px] font-bold leading-5 tabular-nums text-white">{bankilyPendingCount}</span>
+          )}
+        </button>
+      </div>
       {data !== null && (
         <ul className="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line bg-bone">
           {rows.map((e) => {

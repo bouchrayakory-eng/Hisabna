@@ -166,6 +166,8 @@ export type NewCustomerStrings = {
 export type PaymentsStrings = {
   tabCustomers: string;
   tabPayments: string;
+  /** Chip de filtro rápido: abonos Bankily pendientes de verificar. */
+  filterBankilyPending: string;
   title: string;
   empty: string;
   /** Aviso bajo el selector de método (pagos digitales): no descuenta hasta verificar. */
@@ -335,6 +337,7 @@ const es: Dictionary = {
         pendingNote: "Quedará pendiente de verificar: no descuenta la deuda hasta que lo confirmes.",
         listHint: "Comprueba cada pago en tu app (Bankily…). Solo los verificados descuentan la deuda.",
         status: { pending_verification: "Pendiente de verificar", verified: "Verificado", rejected: "Rechazado" },
+        filterBankilyPending: "Bankily pendientes",
         confirm: "Confirmar pago",
         reject: "Rechazar",
         editRef: "Corregir nº",
@@ -566,6 +569,7 @@ const fr: Dictionary = {
         pendingNote: "Il restera en attente de vérification : la dette n'est pas réduite tant que vous ne le confirmez pas.",
         listHint: "Vérifiez chaque paiement dans votre appli (Bankily…). Seuls les paiements vérifiés réduisent la dette.",
         status: { pending_verification: "En attente de vérification", verified: "Vérifié", rejected: "Rejeté" },
+        filterBankilyPending: "Bankily en attente",
         confirm: "Confirmer le paiement",
         reject: "Rejeter",
         editRef: "Corriger le n°",
@@ -809,6 +813,7 @@ const ar: Dictionary = {
         pendingNote: "ستبقى بانتظار التحقق: لا يُخصم الدين حتى تؤكدها.",
         listHint: "تحقق من كل دفعة في تطبيقك (بنكيلي…). فقط الدفعات المؤكدة تخصم من الدين.",
         status: { pending_verification: "بانتظار التحقق", verified: "تم التحقق", rejected: "مرفوض" },
+        filterBankilyPending: "بانكيلي قيد التحقق",
         confirm: "تأكيد الدفعة",
         reject: "رفض",
         editRef: "تصحيح الرقم",
