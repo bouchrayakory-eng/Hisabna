@@ -16,6 +16,7 @@ import {
   setKeepLocal,
 } from "@/lib/supabase/activeStore";
 import { getSupabase } from "@/lib/supabase/client";
+import { ensureStore } from "@/lib/supabase/ensureStore";
 import { SyncProvider, type AuthState, type StoreIssue } from "./sync-context";
 
 type Gate = {
@@ -130,6 +131,24 @@ export function SyncGate({ children }: { children: ReactNode }) {
     setNonce((n) => n + 1);
   }, [storeId]);
   const retryStore = useCallback(() => setNonce((n) => n + 1), []);
+  // Acción explícita del usuario (botón "Crear mi tienda"); si falla lanza y la UI lo muestra. Sin reintentos.
+  const createStore = useCallback(async () => {
+    const sb = getSupabase();
+    if (!sb || !userId) throw new Error("no_session");
+    const shopName = (await getDb().settings.get("shopName"))?.value ?? "";
+    await ensureStore(userId, shopName, {
+      listIds: async (uid) => {
+        const { data, error } = await sb.from("stores").select("id").eq("owner_id", uid).limit(1);
+        if (error) throw new Error(error.message);
+        return data.map((r) => r.id as string);
+      },
+      insert: async (row) => {
+        const { error } = await sb.from("stores").insert(row);
+        if (error) throw new Error(error.message);
+      },
+    });
+    setNonce((n) => n + 1); // vuelve a resolver la tienda y arranca la sincronización
+  }, [userId]);
 
   return (
     <SyncProvider
@@ -139,6 +158,7 @@ export function SyncGate({ children }: { children: ReactNode }) {
       onKeepLocal={keepLocal}
       onDiscardLocal={discardLocal}
       onRetryStore={retryStore}
+      onCreateStore={createStore}
       {...(gate.transport ? { transport: gate.transport } : {})}
     >
       {children}

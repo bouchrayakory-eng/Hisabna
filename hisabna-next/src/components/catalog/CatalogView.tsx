@@ -5,7 +5,7 @@ import { MoneyText } from "@/components/MoneyText";
 import { locales, localeMeta, type Locale } from "@/i18n/config";
 import type { CatalogStrings } from "@/i18n/dictionaries";
 import { getDb, watch, type LocalProduct } from "@/lib/offline/db";
-import { archiveProduct, ProductError, saveProduct } from "@/lib/offline/catalog";
+import { archiveProduct, ProductError, restoreProduct, saveProduct } from "@/lib/offline/catalog";
 import { setSetting, useShopSettings } from "@/lib/offline/settings";
 import { digitsOnly, normalizePhone, parseAmount } from "@/lib/money";
 import { buildCatalogLink } from "@/lib/orderLink";
@@ -30,6 +30,26 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  // Baja lógica con "Deshacer" breve: el producto se archiva ya, pero se puede reactivar unos segundos.
+  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
+
+  async function onArchive(p: LocalProduct) {
+    await archiveProduct(p.id);
+    if (editingId === p.id) resetForm();
+    clearTimeout(undoTimer.current);
+    setUndo({ id: p.id, name: p.name });
+    undoTimer.current = setTimeout(() => setUndo(null), 6000);
+  }
+
+  async function onUndo() {
+    if (!undo) return;
+    clearTimeout(undoTimer.current);
+    const { id } = undo;
+    setUndo(null);
+    await restoreProduct(id);
+  }
 
   // Los booleanos no son indexables en IndexedDB: se filtra en memoria.
   useEffect(
@@ -141,6 +161,15 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
         </div>
       </form>
 
+      {undo && (
+        <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-card border border-line bg-ink px-3 text-sm text-paper">
+          <bdi className="min-w-0 truncate py-2">{t.archived.replace("{name}", undo.name)}</bdi>
+          <button type="button" onClick={() => void onUndo()} className="min-h-11 shrink-0 px-2 font-semibold underline">
+            {t.undo}
+          </button>
+        </div>
+      )}
+
       {products !== null && (
         <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-bone">
           {sorted.map((p) => (
@@ -162,7 +191,7 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
               </button>
               <button
                 type="button"
-                onClick={() => void archiveProduct(p.id)}
+                onClick={() => void onArchive(p)}
                 aria-label={`${t.remove}: ${p.name}`}
                 className="grid w-11 shrink-0 place-items-center text-ink-muted active:bg-bone-strong"
               >

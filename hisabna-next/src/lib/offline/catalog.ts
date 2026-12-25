@@ -1,4 +1,4 @@
-import { getDb, type LocalProduct } from "./db";
+import { getDb, type LocalProduct, type OfflineDB } from "./db";
 
 export type ProductInput = {
   /** Si se indica, edita ese producto. */
@@ -47,6 +47,11 @@ export async function saveProduct(input: ProductInput, now: number = Date.now())
 }
 
 /** Baja lógica: los pedidos antiguos conservan nombre y precio en sus líneas. */
-export async function archiveProduct(id: string, now: number = Date.now()): Promise<void> {
-  await getDb().products.update(id, { active: false, updatedAt: now });
+export async function archiveProduct(id: string, now: number = Date.now(), db: OfflineDB = getDb()): Promise<void> {
+  await db.products.update(id, { active: false, updatedAt: now });
+}
+
+/** Deshace la baja lógica. Nada se borra físicamente, así que no hay datos que recuperar. */
+export async function restoreProduct(id: string, now: number = Date.now(), db: OfflineDB = getDb()): Promise<void> {
+  await db.products.update(id, { active: true, updatedAt: now });
 }

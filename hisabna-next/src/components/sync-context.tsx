@@ -21,6 +21,8 @@ type SyncState = {
   keepLocal: () => void;
   discardLocal: () => Promise<void>;
   retryStore: () => void;
+  /** Crea/vincula la tienda del usuario actual (acción explícita). Lanza si falla. */
+  createStore: () => Promise<void>;
   /** 'signed_out' solo cuando Supabase está configurado y se comprobó que no hay sesión. */
   auth: AuthState;
   online: boolean;
@@ -55,6 +57,7 @@ export function SyncProvider({
   onKeepLocal = () => {},
   onDiscardLocal = async () => {},
   onRetryStore = () => {},
+  onCreateStore = async () => {},
 }: {
   children: React.ReactNode;
   transport?: SyncTransport;
@@ -64,6 +67,7 @@ export function SyncProvider({
   onKeepLocal?: () => void;
   onDiscardLocal?: () => Promise<void>;
   onRetryStore?: () => void;
+  onCreateStore?: () => Promise<void>;
 }) {
   const online = useSyncExternalStore(
     subscribe,
@@ -108,8 +112,9 @@ export function SyncProvider({
       keepLocal: onKeepLocal,
       discardLocal: onDiscardLocal,
       retryStore: onRetryStore,
+      createStore: onCreateStore,
     }),
-    [auth, online, pending, setPending, conflicts, syncing, engine, syncNow, storeIssue, expectSync, onKeepLocal, onDiscardLocal, onRetryStore],
+    [auth, online, pending, setPending, conflicts, syncing, engine, syncNow, storeIssue, expectSync, onKeepLocal, onDiscardLocal, onRetryStore, onCreateStore],
   );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }

@@ -45,12 +45,20 @@ export type StoreNoticeStrings = {
   discardFailed: string;
   noStoreTitle: string;
   noStoreBody: string;
+  /** Aclara que mientras no haya tienda los datos viven solo en este dispositivo. */
+  noStoreLocalNote: string;
+  createStore: string;
+  creating: string;
+  createFailed: string;
   retry: string;
   /** Texto corto en la barra de estado cuando se eligió mantener en local. */
   localOnly: string;
 };
 
 export type CatalogStrings = {
+  /** Aviso tras archivar (baja lógica); usa {name}. */
+  archived: string;
+  undo: string;
   title: string;
   hint: string;
   addTitle: string;
@@ -287,6 +295,10 @@ const es: Dictionary = {
     noStoreTitle: "Tu cuenta aún no tiene una tienda",
     noStoreBody:
       "Has iniciado sesión, pero no hay ninguna tienda asociada a tu cuenta, así que no se sincroniza. Los datos se guardan solo en este dispositivo.",
+    noStoreLocalNote: "Mientras tanto, todo lo que registres se guarda solo en este dispositivo y no se copia al servidor.",
+    createStore: "Crear mi tienda",
+    creating: "Creando…",
+    createFailed: "No se pudo crear la tienda (¿sin conexión?). No se reintentará sola: pulsa de nuevo cuando quieras.",
     retry: "Reintentar",
     localOnly: "Solo local",
   },
@@ -447,6 +459,8 @@ const es: Dictionary = {
       add: "Añadir",
       saveChanges: "Guardar cambios",
       cancel: "Cancelar",
+      archived: "«{name}» archivado",
+      undo: "Deshacer",
       remove: "Quitar",
       empty: "Aún no hay productos.",
       outOfStock: "Agotado",
@@ -519,6 +533,10 @@ const fr: Dictionary = {
     noStoreTitle: "Votre compte n'a pas encore de boutique",
     noStoreBody:
       "Vous êtes connecté, mais aucune boutique n'est associée à votre compte : rien n'est synchronisé. Les données restent uniquement sur cet appareil.",
+    noStoreLocalNote: "En attendant, tout ce que vous enregistrez reste uniquement sur cet appareil et n'est pas copié sur le serveur.",
+    createStore: "Créer ma boutique",
+    creating: "Création…",
+    createFailed: "Impossible de créer la boutique (hors ligne ?). Aucune nouvelle tentative automatique : appuyez à nouveau quand vous voulez.",
     retry: "Réessayer",
     localOnly: "Local uniquement",
   },
@@ -679,6 +697,8 @@ const fr: Dictionary = {
       add: "Ajouter",
       saveChanges: "Enregistrer",
       cancel: "Annuler",
+      archived: "« {name} » archivé",
+      undo: "Annuler",
       remove: "Retirer",
       empty: "Aucun produit pour l'instant.",
       outOfStock: "Épuisé",
@@ -763,6 +783,10 @@ const ar: Dictionary = {
     discardFailed: "تعذّر حذف البيانات. حاول مرة أخرى.",
     noStoreTitle: "ليس لحسابك متجر بعد",
     noStoreBody: "تم تسجيل الدخول، لكن لا يوجد متجر مرتبط بحسابك، لذلك لا تتم المزامنة. تبقى البيانات على هذا الجهاز فقط.",
+    noStoreLocalNote: "وإلى ذلك الحين، كل ما تسجّله يُحفظ على هذا الجهاز فقط ولا يُنسخ إلى الخادم.",
+    createStore: "إنشاء متجري",
+    creating: "جارٍ الإنشاء…",
+    createFailed: "تعذّر إنشاء المتجر (ربما لا يوجد اتصال). لن تتم إعادة المحاولة تلقائيًا: اضغط من جديد متى شئت.",
     retry: "إعادة المحاولة",
     localOnly: "محلي فقط",
   },
@@ -923,6 +947,8 @@ const ar: Dictionary = {
       add: "إضافة",
       saveChanges: "حفظ التعديلات",
       cancel: "إلغاء",
+      archived: "تمت أرشفة «{name}»",
+      undo: "تراجع",
       remove: "حذف",
       empty: "لا توجد منتجات بعد.",
       outOfStock: "نفد",

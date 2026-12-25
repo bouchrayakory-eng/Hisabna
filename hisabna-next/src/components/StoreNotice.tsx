@@ -10,7 +10,9 @@ import { useSync } from "./sync-context";
  * - no_store: la cuenta no tiene fila en stores -> estado informativo.
  */
 export function StoreNotice({ dict }: { dict: Dictionary }) {
-  const { storeIssue, pending, keepLocal, discardLocal, retryStore } = useSync();
+  const { storeIssue, pending, keepLocal, discardLocal, retryStore, createStore } = useSync();
+  const [creating, setCreating] = useState(false);
+  const [createFailed, setCreateFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -25,9 +27,35 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
       <section role="status" className="border-b border-line bg-bone px-4 py-3 text-sm">
         <p className="font-semibold">{t.noStoreTitle}</p>
         <p className="mt-1 text-ink-muted">{t.noStoreBody}</p>
-        <button type="button" onClick={retryStore} className={`${btn} mt-2`}>
-          {t.retry}
-        </button>
+        <p className="mt-1 font-medium">{t.noStoreLocalNote}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={creating}
+            onClick={async () => {
+              setCreating(true);
+              setCreateFailed(false);
+              try {
+                await createStore(); // al resolverse la tienda este aviso desaparece
+              } catch {
+                setCreateFailed(true);
+              } finally {
+                setCreating(false);
+              }
+            }}
+            className={`${btn} bg-ink text-paper`}
+          >
+            {creating ? t.creating : t.createStore}
+          </button>
+          <button type="button" onClick={retryStore} disabled={creating} className={btn}>
+            {t.retry}
+          </button>
+        </div>
+        {createFailed ? (
+          <p role="alert" className="mt-2 text-debt">
+            {t.createFailed}
+          </p>
+        ) : null}
       </section>
     );
   }
