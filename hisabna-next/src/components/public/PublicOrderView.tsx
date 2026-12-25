@@ -61,7 +61,7 @@ export function PublicOrderView({ locale, t }: { locale: Locale; t: PublicOrderS
     if (normalized === null) return setError(t.needPhone);
     orderIdRef.current ??= crypto.randomUUID();
     const message = buildOrderMessage(
-      { shopName: snap.n, buyerName: name.trim(), buyerPhone: normalized, lines, orderId: orderIdRef.current },
+      { shopName: snap.n, buyerName: name.trim(), buyerPhone: normalized, lines, orderId: orderIdRef.current, bankilyPhone: snap.b },
       locale,
       t,
     );

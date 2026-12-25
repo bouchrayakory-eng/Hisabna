@@ -277,6 +277,7 @@ function SharePanel({ locale, t, products }: { locale: Locale; t: CatalogStrings
   }, [msg]);
 
   const phone = normalizePhone(shopPhone);
+  const bankily = settings.bankilyPhone ? normalizePhone(settings.bankilyPhone) : null;
   const sellable = products.filter((p) => p.stock === null || p.stock > 0);
 
   function buildLink(): string | null {
@@ -292,6 +293,7 @@ function SharePanel({ locale, t, products }: { locale: Locale; t: CatalogStrings
       v: 1,
       n: settings.shopName,
       p: phone,
+      ...(bankily ? { b: bankily } : {}),
       i: sellable.map((p) => [p.id, p.name, p.price, p.stock]),
     });
   }

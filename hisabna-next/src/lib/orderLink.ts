@@ -2,7 +2,7 @@ import { isolateLtr } from "./bidi";
 import { localeMeta, type Locale } from "@/i18n/config";
 import type { PublicOrderStrings } from "@/i18n/dictionaries";
 import type { OrderLine } from "./offline/db";
-import { formatMRU } from "./money";
+import { formatMRU, normalizePhone } from "./money";
 
 /** Catálogo que viaja dentro del enlace (sin backend): [id, nombre, precio, stock|null]. */
 export type CatalogSnapshot = {
@@ -11,6 +11,8 @@ export type CatalogSnapshot = {
   n: string;
   /** WhatsApp del comercio (destino del pedido), solo dígitos. */
   p: string;
+  /** Bankily de la tienda (solo dígitos); opcional. */
+  b?: string;
   i: [string, string, number, number | null][];
 };
 
@@ -48,7 +50,8 @@ export function decodeCatalogSnapshot(hash: string): CatalogSnapshot | null {
       if (stock !== null && (!Number.isSafeInteger(stock) || (stock as number) < 0)) return null;
       items.push([id, name, price as number, stock as number | null]);
     }
-    return { v: 1, n: o.n.slice(0, 80), p: o.p.replace(/\D/g, "").slice(0, 15), i: items };
+    const b = typeof o.b === "string" ? o.b.replace(/\D/g, "").slice(0, 15) : "";
+    return { v: 1, n: o.n.slice(0, 80), p: o.p.replace(/\D/g, "").slice(0, 15), ...(b ? { b } : {}), i: items };
   } catch {
     return null;
   }
@@ -61,6 +64,8 @@ export type OrderMessageInput = {
   lines: OrderLine[];
   /** Identificador del pedido: el comercio lo usa para no importar dos veces el mismo mensaje. */
   orderId?: string | undefined;
+  /** bankily_phone de la tienda activa; si falta o es inválido se omite la línea de pago. */
+  bankilyPhone?: string | undefined;
 };
 
 /** Ids aceptados en el código: cortos y sin caracteres raros (entrada no confiable). */
@@ -85,6 +90,7 @@ export function buildOrderMessage(input: OrderMessageInput, locale: Locale, t: P
       ...(input.orderId ? { o: input.orderId } : {}),
     }),
   );
+  const bankily = input.bankilyPhone ? normalizePhone(input.bankilyPhone) : null;
   return [
     `*${t.messageTitle} · ${input.shopName}*`,
     `${t.name}: ${input.buyerName}`,
@@ -93,6 +99,7 @@ export function buildOrderMessage(input: OrderMessageInput, locale: Locale, t: P
     ...lines,
     "",
     `*${t.total}: ${num(formatMRU(total, locale))}*`,
+    ...(bankily ? [t.bankilyPay.replace("{phone}", num(`+${bankily}`))] : []),
     "",
     MARK + code,
   ].join("\n");

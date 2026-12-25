@@ -111,6 +111,8 @@ export type PublicOrderStrings = {
   messageTitle: string;
   name: string;
   phone: string;
+  /** Plantilla con {phone}; línea de pago, solo si la tienda tiene bankily_phone. */
+  bankilyPay: string;
 };
 
 export type OrdersStrings = {
@@ -127,6 +129,15 @@ export type OrdersStrings = {
   importPreview: string;
   importAction: string;
   importInvalid: string;
+  importDiffTitle: string;
+  importDiffHint: string;
+  importPayloadPrice: string;
+  importCatalogPrice: string;
+  importDiffTotal: string;
+  importWarnTitle: string;
+  importMissing: string;
+  importArchived: string;
+  importReviewConfirm: string;
   orderTitle: string;
   customer: string;
   total: string;
@@ -422,6 +433,15 @@ const es: Dictionary = {
       importPreview: "Vista previa",
       importAction: "Registrar pedido",
       importInvalid: "No se reconoce el pedido. Pega el mensaje completo, incluida la última línea.",
+      importDiffTitle: "Precios distintos a tu catálogo",
+      importDiffHint: "Se registra con el precio de tu catálogo, no con el del mensaje.",
+      importPayloadPrice: "Mensaje",
+      importCatalogPrice: "Catálogo",
+      importDiffTotal: "Diferencia total",
+      importWarnTitle: "Revisa antes de registrar",
+      importMissing: "No está en tu catálogo: precio sin verificar",
+      importArchived: "Producto archivado o inactivo",
+      importReviewConfirm: "He revisado estas advertencias",
       orderTitle: "Pedido",
       customer: "Cliente",
       total: "Total",
@@ -509,6 +529,7 @@ const es: Dictionary = {
       messageTitle: "Pedido",
       name: "Nombre",
       phone: "Teléfono",
+      bankilyPay: "Pago Bankily: {phone}",
     },
   },
 };
@@ -663,6 +684,15 @@ const fr: Dictionary = {
       importPreview: "Aperçu",
       importAction: "Enregistrer la commande",
       importInvalid: "Commande non reconnue. Collez le message complet, y compris la dernière ligne.",
+      importDiffTitle: "Prix différents de votre catalogue",
+      importDiffHint: "La commande est enregistrée au prix de votre catalogue, pas à celui du message.",
+      importPayloadPrice: "Message",
+      importCatalogPrice: "Catalogue",
+      importDiffTotal: "Écart total",
+      importWarnTitle: "À vérifier avant d'enregistrer",
+      importMissing: "Absent de votre catalogue : prix non vérifié",
+      importArchived: "Produit archivé ou inactif",
+      importReviewConfirm: "J'ai vérifié ces avertissements",
       orderTitle: "Commande",
       customer: "Client",
       total: "Total",
@@ -750,6 +780,7 @@ const fr: Dictionary = {
       messageTitle: "Commande",
       name: "Nom",
       phone: "Téléphone",
+      bankilyPay: "Paiement Bankily : {phone}",
     },
   },
 };
@@ -916,6 +947,15 @@ const ar: Dictionary = {
       importPreview: "معاينة",
       importAction: "تسجيل الطلب",
       importInvalid: "تعذّر التعرف على الطلب. الصق الرسالة كاملة بما فيها السطر الأخير.",
+      importDiffTitle: "أسعار تختلف عن كتالوجك",
+      importDiffHint: "يُسجَّل الطلب بسعر كتالوجك وليس بسعر الرسالة.",
+      importPayloadPrice: "الرسالة",
+      importCatalogPrice: "الكتالوج",
+      importDiffTotal: "فرق الإجمالي",
+      importWarnTitle: "راجع قبل التسجيل",
+      importMissing: "غير موجود في كتالوجك: السعر غير مؤكَّد",
+      importArchived: "منتج مؤرشف أو غير نشط",
+      importReviewConfirm: "راجعتُ هذه التنبيهات",
       orderTitle: "طلب",
       customer: "الزبون",
       total: "المجموع",
@@ -1003,6 +1043,7 @@ const ar: Dictionary = {
       messageTitle: "طلب",
       name: "الاسم",
       phone: "الهاتف",
+      bankilyPay: "الدفع عبر بانكيلي: {phone}",
     },
   },
 };
