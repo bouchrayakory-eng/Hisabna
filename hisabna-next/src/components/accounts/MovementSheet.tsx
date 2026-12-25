@@ -7,7 +7,9 @@ import type { AccountsStrings } from "@/i18n/dictionaries";
 import { PAY_METHODS, type EntryKind, type LocalCustomer, type PayMethod } from "@/lib/offline/db";
 import { RecordLedgerError, recordLedgerEntry } from "@/lib/offline/ledger";
 import { digitsOnly, parseAmount } from "@/lib/money";
+import { useShopSettings } from "@/lib/offline/settings";
 import type { ReceiptData } from "@/lib/receipt";
+import { buildWhatsAppReminderUrl } from "@/lib/reminder";
 import { CustomerPicker } from "./CustomerPicker";
 
 const MAX_DIGITS = 9;
@@ -48,6 +50,15 @@ export function MovementSheet({ locale, t, customers, initialCustomerId, onClose
     () => customers.find((c) => c.id === customerId) ?? (picked?.id === customerId ? picked : null),
     [customers, customerId, picked],
   );
+
+  const { shopName, bankilyPhone } = useShopSettings();
+  const reminderUrl = customer
+    ? buildWhatsAppReminderUrl(
+        { shopName, customerName: customer.name, customerPhone: customer.phone, balance: customer.balance, bankilyPhone },
+        locale,
+        t.reminder,
+      )
+    : null;
 
   const amount = parseAmount(digits);
   const isPayment = kind === "payment";
@@ -183,6 +194,17 @@ export function MovementSheet({ locale, t, customers, initialCustomerId, onClose
               />
             )}
           </div>
+
+          {customer && !picking && reminderUrl && (
+            <a
+              href={reminderUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 flex min-h-11 items-center justify-center rounded-card border border-payment bg-payment-soft text-sm font-semibold text-payment active:opacity-90"
+            >
+              {t.reminder.button}
+            </a>
+          )}
 
           {/* Importe */}
           <label className="mt-3 block text-xs text-ink-muted" htmlFor="mv-amount">

@@ -3,6 +3,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { getDb } from "@/lib/offline/db";
+import { setSetting } from "@/lib/offline/settings";
 import type { SyncTransport } from "@/lib/offline/sync";
 import { createSupabaseTransport } from "@/lib/offline/syncTransport";
 import {
@@ -88,6 +89,16 @@ export function SyncGate({ children }: { children: ReactNode }) {
         return;
       }
       if (cancelled) return;
+      // bankily_phone de la tienda activa -> ajustes locales (uso offline). Mejor esfuerzo: sin red o sin
+      // columna se conserva el valor previo.
+      void sb
+        .from("stores")
+        .select("bankily_phone")
+        .eq("id", storeId)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (!error && data) void setSetting("bankilyPhone", ((data as { bankily_phone: string | null }).bankily_phone ?? "").trim());
+        });
       const key = `${userId}:${storeId}`;
       // Misma sesión/tienda (p. ej. TOKEN_REFRESHED): conservar el transporte para no reiniciar el motor.
       setGate((prev) => (prev.key === key ? prev : { auth: "signed_in", key, userId, storeId, transport: createSupabaseTransport(sb, storeId) }));

@@ -22,6 +22,15 @@ export type ReceiptStrings = {
   close: string;
 };
 
+export type ReminderStrings = {
+  /** Texto del botón en la ficha del cliente. */
+  button: string;
+  /** Plantilla con {name}, {amount}, {shop}. */
+  message: string;
+  /** Plantilla con {phone}; se añade solo si la tienda tiene bankily_phone. */
+  bankily: string;
+};
+
 export type StoreNoticeStrings = {
   conflictTitle: string;
   conflictBody: string;
@@ -178,6 +187,7 @@ export type AccountsStrings = {
   newCustomer: NewCustomerStrings;
   payments: PaymentsStrings;
   receipt: ReceiptStrings;
+  reminder: ReminderStrings;
   title: string;
   hint: string;
   totalReceivable: string;
@@ -337,6 +347,11 @@ const es: Dictionary = {
         },
       },
       receipt: { title: "Recibo", date: "Fecha", type: "Tipo", customer: "Cliente", amount: "Importe", previousBalance: "Saldo anterior", newBalance: "Saldo nuevo", method: "Método", reference: "Referencia", status: "Estado", thanks: "Gracias", copy: "Copiar texto", copied: "Copiado", copyFailed: "No se pudo copiar", openWhatsApp: "Abrir WhatsApp", close: "Cerrar" },
+      reminder: {
+        button: "Recordar por WhatsApp",
+        message: "Hola {name}, te recordamos que tienes un saldo pendiente de {amount} en {shop}.",
+        bankily: "Puedes pagar por Bankily al {phone}.",
+      },
       title: "Cuentas",
       hint: "Deudas y abonos por cliente.",
       totalReceivable: "Total por cobrar",
@@ -563,6 +578,11 @@ const fr: Dictionary = {
         },
       },
       receipt: { title: "Reçu", date: "Date", type: "Type", customer: "Client", amount: "Montant", previousBalance: "Ancien solde", newBalance: "Nouveau solde", method: "Mode", reference: "Référence", status: "Statut", thanks: "Merci", copy: "Copier le texte", copied: "Copié", copyFailed: "Copie impossible", openWhatsApp: "Ouvrir WhatsApp", close: "Fermer" },
+      reminder: {
+        button: "Rappeler par WhatsApp",
+        message: "Bonjour {name}, nous vous rappelons que vous avez un solde impayé de {amount} chez {shop}.",
+        bankily: "Vous pouvez payer par Bankily au {phone}.",
+      },
       title: "Comptes",
       hint: "Dettes et paiements par client.",
       totalReceivable: "Total à encaisser",
@@ -801,6 +821,11 @@ const ar: Dictionary = {
         },
       },
       receipt: { title: "إيصال", date: "التاريخ", type: "النوع", customer: "الزبون", amount: "المبلغ", previousBalance: "الرصيد السابق", newBalance: "الرصيد الجديد", method: "الطريقة", reference: "المرجع", status: "الحالة", thanks: "شكرًا لكم", copy: "نسخ النص", copied: "تم النسخ", copyFailed: "تعذّر النسخ", openWhatsApp: "فتح واتساب", close: "إغلاق" },
+      reminder: {
+        button: "تذكير عبر واتساب",
+        message: "مرحبًا {name}، نذكّركم بأن عليكم رصيدًا مستحقًا قدره {amount} لدى {shop}.",
+        bankily: "يمكنكم الدفع عبر بنكيلي على الرقم {phone}.",
+      },
       title: "الحسابات",
       hint: "الديون والدفعات لكل زبون.",
       totalReceivable: "إجمالي المستحق",
