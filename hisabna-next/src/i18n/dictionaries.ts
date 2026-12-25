@@ -192,6 +192,11 @@ export type Dictionary = {
     title: string;
     signIn: string;
     signOut: string;
+    signOutTitle: string;
+    /** Usa {count}: cambios locales aún sin subir. */
+    signOutPending: string;
+    signOutCancel: string;
+    signOutFailed: string;
     email: string;
     password: string;
     submitting: string;
@@ -243,6 +248,10 @@ const es: Dictionary = {
     title: "Cuenta",
     signIn: "Iniciar sesión",
     signOut: "Cerrar sesión",
+    signOutTitle: "¿Cerrar sesión?",
+    signOutPending: "Tienes {count} cambios que aún no se han subido. Siguen guardados en este dispositivo y se subirán cuando vuelvas a iniciar sesión con conexión.",
+    signOutCancel: "Cancelar",
+    signOutFailed: "No se pudo cerrar la sesión. Inténtalo de nuevo.",
     email: "Correo",
     password: "Contraseña",
     submitting: "Entrando…",
@@ -439,7 +448,11 @@ const fr: Dictionary = {
   auth: {
     title: "Compte",
     signIn: "Se connecter",
-    signOut: "Se déconnecter",
+    signOut: "Déconnexion",
+    signOutTitle: "Se déconnecter ?",
+    signOutPending: "{count} modifications n'ont pas encore été envoyées. Elles restent enregistrées sur cet appareil et seront envoyées à votre prochaine connexion avec du réseau.",
+    signOutCancel: "Annuler",
+    signOutFailed: "Impossible de se déconnecter. Réessayez.",
     email: "E-mail",
     password: "Mot de passe",
     submitting: "Connexion…",
@@ -649,6 +662,10 @@ const ar: Dictionary = {
     title: "الحساب",
     signIn: "تسجيل الدخول",
     signOut: "تسجيل الخروج",
+    signOutTitle: "تسجيل الخروج؟",
+    signOutPending: "لديك {count} تغييرات لم يتم رفعها بعد. ستبقى محفوظة على هذا الجهاز وسيتم رفعها عند تسجيل الدخول مرة أخرى مع توفر الاتصال.",
+    signOutCancel: "إلغاء",
+    signOutFailed: "تعذّر تسجيل الخروج. حاول مرة أخرى.",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
     submitting: "جارٍ الدخول…",

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { formatPlural, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { SignOutButton } from "./SignOutButton";
 import { StoreNotice } from "./StoreNotice";
 import { useSync } from "./sync-context";
 
@@ -92,11 +93,14 @@ export function AppShell({
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <header
-        className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-4"
+        className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-paper px-4"
         style={{ height: "var(--header-height)" }}
       >
-        <span className="text-base font-semibold">{dict.appName}</span>
-        <LanguageSwitcher locale={locale} label={dict.language.label} />
+        <span className="min-w-0 truncate text-base font-semibold">{dict.appName}</span>
+        <div className="flex shrink-0 items-center gap-1">
+          <LanguageSwitcher locale={locale} label={dict.language.label} />
+          <SignOutButton dict={dict} />
+        </div>
       </header>
 
       <div className="border-b border-line bg-paper">
