@@ -11,6 +11,7 @@ import type { ReceiptData } from "@/lib/receipt";
 import { makeMatcher } from "@/lib/search";
 import { Sheet } from "@/components/ui/Sheet";
 import { MovementSheet } from "./MovementSheet";
+import { PaymentsList } from "./PaymentsList";
 import { QuickCustomerForm } from "./QuickCustomerForm";
 import { ReceiptModal } from "./ReceiptModal";
 
@@ -21,11 +22,21 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
   const [sheet, setSheet] = useState<{ customerId: string | null } | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
+  const [tab, setTab] = useState<"customers" | "payments">("customers");
+  const [pendingPayments, setPendingPayments] = useState(0);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") void seedDemoCustomers();
     return watch(() => getDb().customers.toArray(), setCustomers);
   }, []);
+  useEffect(
+    () =>
+      watch(
+        () => getDb().ledger_entries.filter((e) => e.kind === "payment" && e.status === "pending_verification").count(),
+        setPendingPayments,
+      ),
+    [],
+  );
 
   const sorted = useMemo(
     () => [...(customers ?? [])].sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name)),
@@ -53,7 +64,29 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
           <span className="text-xs text-ink-muted">{t.totalReceivable}</span>
           <MoneyText amount={total} locale={locale} tone={total > 0 ? "debt" : "neutral"} className="text-2xl font-semibold" />
         </div>
-        <div className="mt-2 flex gap-2">
+        <div role="tablist" aria-label={t.title} className="mt-2 grid grid-cols-2 gap-1 rounded-card border border-line bg-bone p-1">
+          {(["customers", "payments"] as const).map((k) => {
+            const active = tab === k;
+            return (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(k)}
+                className={`flex min-h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${
+                  active ? "bg-ink text-paper" : "text-ink-muted active:bg-bone-strong"
+                }`}
+              >
+                {k === "customers" ? t.payments.tabCustomers : t.payments.tabPayments}
+                {k === "payments" && pendingPayments > 0 && (
+                  <span className="rounded-full bg-amber px-1.5 text-[11px] font-bold leading-5 text-white">{pendingPayments}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className={`mt-2 flex gap-2 ${tab === "payments" ? "hidden" : ""}`}>
           <input
             type="search"
             value={query}
@@ -73,7 +106,9 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
         </div>
       </div>
 
-      {customers !== null && (
+      {tab === "payments" && <PaymentsList locale={locale} t={t} />}
+
+      {tab === "customers" && customers !== null && (
         <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-bone">
           {visible.map((c) => (
             <li key={c.id}>

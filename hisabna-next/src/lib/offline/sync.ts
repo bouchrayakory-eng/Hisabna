@@ -4,9 +4,14 @@ import {
   type LedgerPayload,
   type OfflineDB,
   type OrderPayload,
+  type PaymentUpdatePayload,
   type SyncEntity,
   type SyncQueueItem,
 } from "./db";
+import { recomputeBalance } from "./ledger";
+
+/** Motivo de rechazo del servidor cuando el número de recibo ya existe en la tienda (índice único parcial). */
+export const DUPLICATE_PAYMENT_REF = "duplicate_payment_ref";
 
 /** Resultado por elemento devuelto por el servidor (mismo contrato en los tres RPC). */
 export type ItemResult = {
@@ -25,13 +30,15 @@ export interface SyncTransport {
   customers(batch: CustomerPayload[]): Promise<ItemResult[]>;
   orders(batch: OrderPayload[]): Promise<ItemResult[]>;
   ledger(batch: LedgerPayload[]): Promise<ItemResult[]>;
+  /** Confirmar / rechazar / corregir referencia de abonos ya enviados. */
+  paymentUpdates(batch: PaymentUpdatePayload[]): Promise<ItemResult[]>;
 }
 
 export type EntityReport = { synced: number; retry: number; conflict: number; blocked: number };
 export type SyncReport = { skipped: boolean } & Record<SyncEntity, EntityReport>;
 
 /** Orden estricto de dependencias: un cliente existe en el servidor antes que sus pedidos y asientos. */
-export const SYNC_ORDER: readonly SyncEntity[] = ["customer", "order", "ledger"];
+export const SYNC_ORDER: readonly SyncEntity[] = ["customer", "order", "ledger", "ledger_status"];
 
 const emptyEntity = (): EntityReport => ({ synced: 0, retry: 0, conflict: 0, blocked: 0 });
 const emptyReport = (skipped = false): SyncReport => ({
@@ -39,6 +46,7 @@ const emptyReport = (skipped = false): SyncReport => ({
   customer: emptyEntity(),
   order: emptyEntity(),
   ledger: emptyEntity(),
+  ledger_status: emptyEntity(),
 });
 
 /** Espera tras el intento n (n ≥ 1): base · 2^(n−1), con tope. */
@@ -96,11 +104,23 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
     return { kind: "blocked" }; // pendiente o reintentando: se resolverá en un sync posterior
   }
 
-  type Ready = { item: SyncQueueItem; wire: CustomerPayload | OrderPayload | LedgerPayload };
+  type Ready = { item: SyncQueueItem; wire: CustomerPayload | OrderPayload | LedgerPayload | PaymentUpdatePayload };
   type Resolution = ({ kind: "ready" } & Ready) | { kind: "blocked" } | { kind: "conflict"; reason: string };
 
   async function resolve(item: SyncQueueItem): Promise<Resolution> {
     if (item.entity === "customer") return { kind: "ready", item, wire: item.payload };
+
+    if (item.entity === "ledger_status") {
+      // El abono debe existir ya en el servidor: se envía solo cuando su asiento está sincronizado.
+      const d = db();
+      const entry = await d.ledger_entries.get(item.entityId);
+      if (!entry) return { kind: "conflict", reason: "ledger_missing_locally" };
+      if (entry.syncStatus === "synced") return { kind: "ready", item, wire: item.payload };
+      const ops = await d.sync_queue.where("[entity+entityId]").equals(["ledger", item.entityId]).toArray();
+      if (ops.length === 0) return { kind: "conflict", reason: "ledger_not_queued" };
+      if (ops.some((o) => o.status === "conflict")) return { kind: "conflict", reason: "ledger_conflict" };
+      return { kind: "blocked" };
+    }
 
     const cust = item.payload.customer_id === null ? null : await dependency("customer", item.payload.customer_id);
     if (cust && cust.kind !== "ok") return cust;
@@ -124,9 +144,25 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
 
   async function markConflict(item: SyncQueueItem, reason: string): Promise<void> {
     const d = db();
-    await d.transaction("rw", d.sync_queue, d.ledger_entries, async () => {
+    await d.transaction("rw", d.sync_queue, d.ledger_entries, d.customers, async () => {
+      if (item.entity === "ledger" && reason === DUPLICATE_PAYMENT_REF) {
+        // Otro abono ya usa ese recibo en el servidor: reintentar sería un bucle inútil. El abono se
+        // rechaza LOCALMENTE (deja de descontar saldo), se conserva para auditoría con el motivo y se
+        // abandonan sus operaciones pendientes. La UI lo muestra como "Rechazado" + aviso.
+        const entry = await d.ledger_entries.get(item.entityId);
+        if (entry) {
+          const ts = now();
+          await d.ledger_entries.update(entry.id, { status: "rejected", verifiedAt: ts, syncStatus: "needs_review", syncError: reason });
+          await recomputeBalance(d, entry.customerId, ts);
+        }
+        await d.sync_queue.where("[entity+entityId]").equals(["ledger_status", item.entityId]).delete();
+        await d.sync_queue.delete(item.seq!);
+        return;
+      }
       await d.sync_queue.update(item.seq!, { status: "conflict", lastError: reason });
       if (item.entity === "ledger") await d.ledger_entries.update(item.entityId, { syncStatus: "needs_review" });
+      // Un cambio de estado/referencia rechazado (p. ej. nueva referencia duplicada): visible junto al abono.
+      if (item.entity === "ledger_status") await d.ledger_entries.update(item.entityId, { syncError: reason });
     });
   }
 
@@ -160,6 +196,7 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
     const t = opts.transport;
     if (entity === "customer") return t.customers(wire as CustomerPayload[]);
     if (entity === "order") return t.orders(wire as OrderPayload[]);
+    if (entity === "ledger_status") return t.paymentUpdates(wire as PaymentUpdatePayload[]);
     return t.ledger(wire as LedgerPayload[]);
   }
 
@@ -214,7 +251,7 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
         } else if (r.status === "rejected") {
           await markConflict(item, r.reason ?? "rejected");
           rep.conflict++;
-        } else if (item.entity !== "ledger" && !r.serverId) {
+        } else if ((item.entity === "customer" || item.entity === "order") && !r.serverId) {
           await markRetry([item], "missing_server_id");
           rep.retry++;
         } else {
@@ -313,6 +350,9 @@ const DEPENDENCY_REASONS = new Set([
   "order_missing_locally",
   "customer_not_queued",
   "order_not_queued",
+  "ledger_conflict",
+  "ledger_missing_locally",
+  "ledger_not_queued",
 ]);
 
 /**
@@ -321,14 +361,14 @@ const DEPENDENCY_REASONS = new Set([
  * posteriores que quedaron en conflicto SOLO por esa referencia; si no, se quedarían bloqueados para siempre.
  */
 export async function requeueConflicts(db: OfflineDB, entity?: SyncEntity): Promise<number> {
-  return db.transaction("rw", db.sync_queue, db.ledger_entries, async () => {
-    const from = entity ? SYNC_ORDER.indexOf(entity) : 0;
+  return db.transaction("rw", db.sync_queue, db.ledger_entries, async () => {    const from = entity ? SYNC_ORDER.indexOf(entity) : 0;
     const items = (await db.sync_queue.where("status").equals("conflict").toArray()).filter(
       (i) => !entity || i.entity === entity || (SYNC_ORDER.indexOf(i.entity) > from && DEPENDENCY_REASONS.has(i.lastError ?? "")),
     );
     for (const it of items) {
       await db.sync_queue.update(it.seq!, { status: "pending", attempts: 0, nextRetryAt: 0, lastError: null });
       if (it.entity === "ledger") await db.ledger_entries.update(it.entityId, { syncStatus: "pending" });
+      if (it.entity === "ledger_status") await db.ledger_entries.update(it.entityId, { syncError: undefined });
     }
     return items.length;
   });

@@ -1,9 +1,13 @@
 import Dexie, { liveQuery, type EntityTable } from "dexie";
+import { normalizePaymentRef } from "../paymentRef";
 import { customerQueueItem, orderQueueItem } from "./syncQueue";
 
 export type PayMethod = "bankily" | "masrvi" | "sedad" | "cash";
 export const PAY_METHODS: readonly PayMethod[] = ["bankily", "masrvi", "sedad", "cash"];
 export type EntryKind = "debt" | "payment";
+/** Antifraude: solo los pagos `verified` descuentan saldo. Ausente (datos antiguos) equivale a `verified`. */
+export type PaymentStatus = "pending_verification" | "verified" | "rejected";
+export const PAYMENT_STATUSES: readonly PaymentStatus[] = ["pending_verification", "verified", "rejected"];
 
 /** Cliente local con saldo derivado del ledger (>0 = el cliente debe). */
 export type LocalCustomer = {
@@ -30,11 +34,23 @@ export type LocalLedgerEntry = {
   /** Entero en MRU. */
   amount: number;
   method?: PayMethod;
+  /** Número de recibo/transacción (payment_ref), SIEMPRE normalizado (ver paymentRef.ts). */
   referenceCode?: string;
   note: string;
   createdAt: number;
   syncStatus: "pending" | "synced" | "needs_review";
+  /** Solo abonos. Ausente = `verified` (compatibilidad con datos anteriores al antifraude). */
+  status?: PaymentStatus;
+  /** Cuándo se confirmó/rechazó (epoch ms). */
+  verifiedAt?: number;
+  /** Id del usuario con sesión que confirmó/rechazó, si había sesión. */
+  verifiedBy?: string;
+  /** Motivo por el que el servidor no aceptó el asiento (p. ej. duplicate_payment_ref). */
+  syncError?: string | undefined;
 };
+
+/** Estado efectivo de un asiento (los anteriores al antifraude cuentan como verificados). */
+export const entryStatus = (e: Pick<LocalLedgerEntry, "status">): PaymentStatus => e.status ?? "verified";
 
 export type LocalProduct = {
   id: string;
@@ -82,6 +98,21 @@ export type LedgerPayload = {
   reference_code: string | null;
   note: string;
   created_at: string;
+  status: PaymentStatus;
+  verified_at: string | null;
+};
+
+/**
+ * Cambio posterior de un abono ya encolado: confirmar, rechazar o corregir la referencia.
+ * Lleva el estado completo (no un delta), así que reenviarlo es idempotente.
+ */
+export type PaymentUpdatePayload = {
+  client_tx_id: string;
+  /** client_tx_id del asiento original: identifica la fila en el servidor. */
+  ledger_client_tx_id: string;
+  status: PaymentStatus;
+  reference_code: string | null;
+  verified_at: string | null;
 };
 
 /**
@@ -115,7 +146,7 @@ export type OrderPayload = {
   closed_at: string | null;
 };
 
-export type SyncEntity = "customer" | "order" | "ledger";
+export type SyncEntity = "customer" | "order" | "ledger" | "ledger_status";
 export type SyncStatus = "pending" | "syncing" | "synced" | "conflict";
 
 type SyncQueueBase = {
@@ -136,7 +167,8 @@ type SyncQueueBase = {
 export type SyncQueueItem =
   | (SyncQueueBase & { entity: "customer"; payload: CustomerPayload })
   | (SyncQueueBase & { entity: "order"; payload: OrderPayload })
-  | (SyncQueueBase & { entity: "ledger"; payload: LedgerPayload });
+  | (SyncQueueBase & { entity: "ledger"; payload: LedgerPayload })
+  | (SyncQueueBase & { entity: "ledger_status"; payload: PaymentUpdatePayload });
 
 export class OfflineDB extends Dexie {
   customers!: EntityTable<LocalCustomer, "id">;
@@ -186,6 +218,23 @@ export class OfflineDB extends Dexie {
         const customers = (await tx.table("customers").toArray()) as LocalCustomer[];
         const orders = (await tx.table("orders").toArray()) as LocalOrder[];
         await tx.table("sync_queue").bulkAdd([...customers.map((c) => customerQueueItem(c, ts)), ...orders.map((o) => orderQueueItem(o, ts))]);
+      });
+    // v5 (antifraude): índice por referencia para el chequeo de duplicados. Las referencias
+    // existentes se normalizan para que el índice las encuentre (status ausente = verified).
+    this.version(5)
+      .stores({
+        ledger_entries: "id, &clientTxId, customerId, [customerId+createdAt], syncStatus, orderId, referenceCode",
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table("ledger_entries")
+          .toCollection()
+          .modify((e: LocalLedgerEntry) => {
+            if (e.referenceCode === undefined) return;
+            const ref = normalizePaymentRef(e.referenceCode);
+            if (ref) e.referenceCode = ref;
+            else delete e.referenceCode;
+          });
       });
   }
 }

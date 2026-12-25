@@ -1,26 +1,29 @@
 import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
-import { OfflineDB, type LedgerPayload } from "./db";
-import { appendLedgerEntry } from "./ledger";
+import { OfflineDB, type LedgerPayload, type PaymentUpdatePayload } from "./db";
+import { appendLedgerEntry, setPaymentStatus } from "./ledger";
 import { importOrder, closeOrder } from "./orders";
 import { backoffDelay, createSyncEngine, requeueConflicts, type ItemResult, type SyncTransport } from "./sync";
-import { createSupabaseTransport } from "./syncTransport";
+import { createSupabaseTransport, type RpcError } from "./syncTransport";
 
 /** Servidor simulado e idempotente (misma semántica que los RPC de supabase/sync_customers_orders.sql). */
 class FakeServer {
   customers = new Map<string, string>(); // client_customer_id -> server id
   orders = new Map<string, string>(); // client_order_id -> server id
   ledger = new Map<string, LedgerPayload>(); // client_tx_id -> payload recibido
-  calls: ("customer" | "order" | "ledger")[] = [];
+  /** Índice único parcial simulado: referencia -> client_tx_id que la ocupa. */
+  refs = new Map<string, string>();
+  updates: PaymentUpdatePayload[] = [];
+  calls: ("customer" | "order" | "ledger" | "ledger_status")[] = [];
   /** Errores transitorios a lanzar en la próxima llamada de cada entidad. */
-  failNext: Partial<Record<"customer" | "order" | "ledger", Error>> = {};
+  failNext: Partial<Record<"customer" | "order" | "ledger" | "ledger_status", Error>> = {};
   /** Si true, el servidor APLICA el lote y aun así la respuesta se pierde (timeout). */
   applyThenFail = false;
   /** Rechazos definitivos por client_tx_id / client_customer_id. */
   reject = new Map<string, string>();
   private n = 0;
 
-  private maybeFail(kind: "customer" | "order" | "ledger", apply: () => ItemResult[]): ItemResult[] {
+  private maybeFail(kind: "customer" | "order" | "ledger" | "ledger_status", apply: () => ItemResult[]): ItemResult[] {
     this.calls.push(kind);
     const err = this.failNext[kind];
     if (err && !this.applyThenFail) {
@@ -69,8 +72,21 @@ class FakeServer {
           if (e.order_id !== null && ![...this.orders.values()].includes(e.order_id))
             return { clientTxId: e.client_tx_id, status: "rejected", reason: "order_not_found" };
           if (this.ledger.has(e.client_tx_id)) return { clientTxId: e.client_tx_id, status: "duplicate" };
+          if (e.reference_code && e.status !== "rejected") {
+            const owner = this.refs.get(e.reference_code);
+            if (owner && owner !== e.client_tx_id) return { clientTxId: e.client_tx_id, status: "rejected", reason: "duplicate_payment_ref" };
+            this.refs.set(e.reference_code, e.client_tx_id);
+          }
           this.ledger.set(e.client_tx_id, e);
           return { clientTxId: e.client_tx_id, status: "inserted" };
+        }),
+      ),
+    paymentUpdates: async (batch) =>
+      this.maybeFail("ledger_status", () =>
+        batch.map((u) => {
+          if (!this.ledger.has(u.ledger_client_tx_id)) return { clientTxId: u.client_tx_id, status: "rejected", reason: "entry_not_found" };
+          this.updates.push(u);
+          return { clientTxId: u.client_tx_id, status: "updated" };
         }),
       ),
   };
@@ -405,5 +421,120 @@ describe("createSupabaseTransport", () => {
     await expect(createSupabaseTransport(rpcOk([{ client_tx_id: "t", status: "weird" }]), "s").ledger([])).rejects.toThrow("invalid_sync_response");
     const hang = { rpc: () => new Promise<never>(() => {}) };
     await expect(createSupabaseTransport(hang, "s", 10).customers([])).rejects.toThrow("sync_timeout");
+  });
+
+  it("23505 (unique_violation) NO es transitorio: aísla el elemento y lo rechaza con duplicate_payment_ref", async () => {
+    const calls: number[] = [];
+    const client = {
+      rpc: async (_fn: string, args: Record<string, unknown>) => {
+        const batch = args.p_entries as { client_tx_id: string; reference_code?: string }[];
+        calls.push(batch.length);
+        if (batch.some((e) => e.reference_code === "DUP")) return { data: null, error: { message: 'duplicate key value violates unique constraint "ledger_store_payment_ref_uq"', code: "23505" } };
+        return { data: { results: batch.map((e) => ({ client_tx_id: e.client_tx_id, status: "inserted", reason: null })) }, error: null };
+      },
+    };
+    const t = createSupabaseTransport(client, "store");
+    const res = await t.ledger([
+      { client_tx_id: "a", reference_code: "OK1" },
+      { client_tx_id: "b", reference_code: "DUP" },
+    ] as unknown as LedgerPayload[]);
+    expect(res).toEqual([
+      { clientTxId: "a", status: "inserted", reason: null, serverId: null },
+      { clientTxId: "b", status: "rejected", reason: "duplicate_payment_ref", serverId: null },
+    ]);
+    expect(calls).toEqual([2, 1, 1]); // lote -> 23505 -> uno a uno
+  });
+
+  it("23505 en error.cause.code se detecta igual; otra restricción única => unique_violation (también definitivo)", async () => {
+    const mk = (error: RpcError) => ({ rpc: async () => ({ data: null, error }) });
+    const one = [{ client_tx_id: "x" }] as unknown as LedgerPayload[];
+    const viaCause = await createSupabaseTransport(mk({ message: "payment_ref taken", cause: { code: "23505" } }), "s").ledger(one);
+    expect(viaCause[0]).toMatchObject({ status: "rejected", reason: "duplicate_payment_ref" });
+    const other = await createSupabaseTransport(mk({ message: 'violates unique constraint "foo_key"', code: "23505" }), "s").ledger(one);
+    expect(other[0]).toMatchObject({ status: "rejected", reason: "unique_violation" });
+  });
+});
+
+describe("antifraude: estado de pago y referencias duplicadas", () => {
+  async function customerWithDebt(debt = 1000) {
+    const o = await importOrder(buyer("Ana", "44010203"), db, () => clock);
+    const customerId = o.customerId!;
+    await db.transaction("rw", db.customers, db.ledger_entries, db.sync_queue, () =>
+      appendLedgerEntry(db, { customerId, kind: "debt", amount: debt }, clock),
+    );
+    return customerId;
+  }
+  const addPayment = (customerId: string, amount: number, ref?: string) =>
+    db.transaction("rw", db.customers, db.ledger_entries, db.sync_queue, () =>
+      appendLedgerEntry(db, { customerId, kind: "payment", amount, method: "bankily", ...(ref ? { referenceCode: ref } : {}) }, clock),
+    );
+
+  it("el abono nace pendiente (no descuenta), la confirmación se encola y llega DESPUÉS del asiento", async () => {
+    const customerId = await customerWithDebt();
+    const { entry, balance } = await addPayment(customerId, 400, " ab 12 ");
+    expect(entry).toMatchObject({ status: "pending_verification", referenceCode: "AB12" });
+    expect(balance).toBe(1000);
+
+    const confirmed = await setPaymentStatus(entry.id, "verified", { userId: "user-1" }, db, () => clock);
+    expect(confirmed.balance).toBe(600);
+    expect(await db.ledger_entries.get(entry.id)).toMatchObject({ status: "verified", verifiedAt: clock, verifiedBy: "user-1" });
+
+    await engine().syncNow();
+    expect(server.calls).toEqual(["customer", "order", "ledger", "ledger_status"]);
+    expect(server.ledger.get(entry.clientTxId)).toMatchObject({ status: "pending_verification", reference_code: "AB12" });
+    expect(server.updates).toHaveLength(1);
+    expect(server.updates[0]).toMatchObject({
+      ledger_client_tx_id: entry.clientTxId,
+      status: "verified",
+      reference_code: "AB12",
+      verified_at: new Date(clock).toISOString(),
+    });
+    expect((await queue()).every((q) => q.status === "synced")).toBe(true);
+  });
+
+  it("si el asiento queda bloqueado, el cambio de estado espera (no se envía por delante)", async () => {
+    const customerId = await customerWithDebt();
+    const { entry } = await addPayment(customerId, 400, "X1");
+    await setPaymentStatus(entry.id, "rejected", {}, db, () => clock);
+    server.failNext.ledger = new Error("HTTP 500");
+
+    const r = await engine().syncNow();
+    expect(r.ledger.retry).toBe(2); // deuda + abono
+    expect(r.ledger_status.blocked).toBe(1);
+    expect(server.updates).toHaveLength(0);
+  });
+
+  it("el servidor rechaza por referencia duplicada: sin reintentos, abono rechazado en local, saldo recalculado y motivo visible", async () => {
+    const customerId = await customerWithDebt();
+    server.refs.set("AB12", "otro-dispositivo"); // ya ocupada en el servidor, el local no lo sabe
+    const { entry } = await addPayment(customerId, 400, "ab12");
+    await setPaymentStatus(entry.id, "verified", {}, db, () => clock);
+    expect((await db.customers.get(customerId))?.balance).toBe(600);
+
+    const e = engine();
+    const r = await e.syncNow();
+    expect(r.ledger.conflict).toBe(1);
+    expect(await db.ledger_entries.get(entry.id)).toMatchObject({ status: "rejected", syncError: "duplicate_payment_ref", syncStatus: "needs_review" });
+    expect((await db.customers.get(customerId))?.balance).toBe(1000); // ya no descuenta
+    expect((await queue()).filter((q) => q.entity === "ledger_status" || (q.entity === "ledger" && q.entityId === entry.id))).toEqual([]);
+
+    const calls = server.calls.length;
+    clock += 10 * 60_000;
+    await e.syncNow();
+    expect(server.calls.length).toBe(calls); // no hay bucle de reintentos
+    expect(server.updates).toHaveLength(0);
+  });
+
+  it("reintentar un lote ya aplicado (timeout) con referencia NO se confunde con un duplicado", async () => {
+    const customerId = await customerWithDebt();
+    const { entry } = await addPayment(customerId, 400, "AB12");
+    server.applyThenFail = true;
+    server.failNext.ledger = new Error("sync_timeout");
+    const e = engine();
+    await e.syncNow();
+    clock += 2_000;
+    const r = await e.syncNow();
+    expect(r.ledger).toMatchObject({ synced: 2, conflict: 0 }); // deuda + abono, ninguno como duplicado
+    expect((await db.ledger_entries.get(entry.id))?.status).toBe("pending_verification");
   });
 });

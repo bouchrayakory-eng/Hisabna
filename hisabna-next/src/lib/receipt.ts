@@ -18,6 +18,8 @@ export type ReceiptData = {
   balanceAfter: number;
   method?: PayMethod | undefined;
   reference?: string | undefined;
+  /** Abono pendiente de verificar: aún no descuenta saldo (balanceAfter == balanceBefore). */
+  pendingVerification?: boolean | undefined;
 };
 
 export type ReceiptRow = {
@@ -51,6 +53,9 @@ export function buildReceiptRows(data: ReceiptData, locale: Locale, t: AccountsS
   if (data.method) rows.push({ key: "method", label: r.method, value: t.methods[data.method], ltr: false });
   const ref = data.reference?.trim();
   if (ref) rows.push({ key: "reference", label: r.reference, value: ref, ltr: true });
+  if (data.pendingVerification) {
+    rows.push({ key: "status", label: r.status, value: t.payments.status.pending_verification, ltr: false, strong: true });
+  }
   return rows;
 }
 

@@ -87,16 +87,19 @@ export function MovementSheet({ locale, t, customers, initialCustomerId, onClose
         ...(isPayment ? { method } : {}),
         ...(isPayment && method !== "cash" && reference.trim() ? { referenceCode: reference } : {}),
       });
+      const pending = entry.status === "pending_verification";
       onSaved({
         customerName: customer.name,
         customerPhone: customer.phone,
         createdAt: entry.createdAt,
         kind,
         amount,
-        balanceBefore: balance - (kind === "debt" ? amount : -amount),
+        // Un abono pendiente de verificar no mueve el saldo.
+        balanceBefore: pending ? balance : balance - (kind === "debt" ? amount : -amount),
         balanceAfter: balance,
         method: entry.method,
         reference: entry.referenceCode,
+        pendingVerification: pending,
       }); // cierra el sheet; el bloqueo se mantiene hasta el desmontaje
     } catch (e) {
       setError(e instanceof RecordLedgerError ? t.errors[e.code] : t.errors.generic);
@@ -240,15 +243,19 @@ export function MovementSheet({ locale, t, customers, initialCustomerId, onClose
               {method !== "cash" && (
                 <input
                   value={reference}
-                  onChange={(e) => setReference(e.target.value)}
+                  onChange={(e) => {
+                    setError(null);
+                    setReference(e.target.value);
+                  }}
                   placeholder={t.referenceOptional}
                   aria-label={t.reference}
                   dir="ltr"
                   autoComplete="off"
                   maxLength={64}
-                  className="mt-2 h-11 w-full rounded-card border border-line bg-bone px-3 text-base outline-none"
+                  className="mt-2 h-11 w-full rounded-card border border-line bg-bone px-3 text-base uppercase outline-none"
                 />
               )}
+              {method !== "cash" && <p className="mt-1.5 text-xs text-ink-muted">{t.payments.pendingNote}</p>}
             </div>
           )}
 

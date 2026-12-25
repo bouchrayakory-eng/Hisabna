@@ -12,6 +12,8 @@ export type ReceiptStrings = {
   newBalance: string;
   method: string;
   reference: string;
+  /** Fila "Estado" del recibo (solo cuando el abono está pendiente de verificar). */
+  status: string;
   thanks: string;
   copy: string;
   copied: string;
@@ -129,6 +131,7 @@ export type OrdersStrings = {
     customer_required: string;
     invalid_partial: string;
     method_required: string;
+    duplicate_payment_ref: string;
     generic: string;
   };
 };
@@ -151,8 +154,29 @@ export type NewCustomerStrings = {
   errors: { name_required: string; phone_invalid: string; phone_duplicate: string; generic: string };
 };
 
+export type PaymentsStrings = {
+  tabCustomers: string;
+  tabPayments: string;
+  title: string;
+  empty: string;
+  /** Aviso bajo el selector de método (pagos digitales): no descuenta hasta verificar. */
+  pendingNote: string;
+  /** Explicación fija sobre la lista: qué significa "pendiente". */
+  listHint: string;
+  status: { pending_verification: string; verified: string; rejected: string };
+  confirm: string;
+  reject: string;
+  editRef: string;
+  saveRef: string;
+  cancel: string;
+  refLabel: string;
+  /** Avisos de sincronización mostrados junto al abono (motivo guardado en syncError). */
+  syncErrors: { duplicate_payment_ref: string; other: string };
+};
+
 export type AccountsStrings = {
   newCustomer: NewCustomerStrings;
+  payments: PaymentsStrings;
   receipt: ReceiptStrings;
   title: string;
   hint: string;
@@ -179,7 +203,16 @@ export type AccountsStrings = {
   save: string;
   saving: string;
   saved: string;
-  errors: { invalid_amount: string; customer_not_found: string; method_required: string; generic: string };
+  errors: {
+    invalid_amount: string;
+    customer_not_found: string;
+    method_required: string;
+    duplicate_payment_ref: string;
+    reference_required: string;
+    entry_not_found: string;
+    invalid_transition: string;
+    generic: string;
+  };
 };
 
 export type Dictionary = {
@@ -283,7 +316,26 @@ const es: Dictionary = {
           generic: "No se pudo guardar. Inténtalo de nuevo.",
         },
       },
-      receipt: { title: "Recibo", date: "Fecha", type: "Tipo", customer: "Cliente", amount: "Importe", previousBalance: "Saldo anterior", newBalance: "Saldo nuevo", method: "Método", reference: "Referencia", thanks: "Gracias", copy: "Copiar texto", copied: "Copiado", copyFailed: "No se pudo copiar", openWhatsApp: "Abrir WhatsApp", close: "Cerrar" },
+      payments: {
+        tabCustomers: "Clientes",
+        tabPayments: "Pagos",
+        title: "Pagos digitales",
+        empty: "Aún no hay pagos digitales.",
+        pendingNote: "Quedará pendiente de verificar: no descuenta la deuda hasta que lo confirmes.",
+        listHint: "Comprueba cada pago en tu app (Bankily…). Solo los verificados descuentan la deuda.",
+        status: { pending_verification: "Pendiente de verificar", verified: "Verificado", rejected: "Rechazado" },
+        confirm: "Confirmar pago",
+        reject: "Rechazar",
+        editRef: "Corregir nº",
+        saveRef: "Guardar",
+        cancel: "Cancelar",
+        refLabel: "N.º de transacción",
+        syncErrors: {
+          duplicate_payment_ref: "Este número de transacción ya existe en otro pago de la tienda. Revisa el recibo antes de volver a intentarlo.",
+          other: "El servidor no aceptó este cambio. Revísalo.",
+        },
+      },
+      receipt: { title: "Recibo", date: "Fecha", type: "Tipo", customer: "Cliente", amount: "Importe", previousBalance: "Saldo anterior", newBalance: "Saldo nuevo", method: "Método", reference: "Referencia", status: "Estado", thanks: "Gracias", copy: "Copiar texto", copied: "Copiado", copyFailed: "No se pudo copiar", openWhatsApp: "Abrir WhatsApp", close: "Cerrar" },
       title: "Cuentas",
       hint: "Deudas y abonos por cliente.",
       totalReceivable: "Total por cobrar",
@@ -313,6 +365,10 @@ const es: Dictionary = {
         invalid_amount: "Introduce un importe válido.",
         customer_not_found: "Elige un cliente.",
         method_required: "Elige un método de pago.",
+        duplicate_payment_ref: "Este número de transacción ya está registrado.",
+        reference_required: "Escribe el número de transacción.",
+        entry_not_found: "No se encontró el pago.",
+        invalid_transition: "Este pago ya no está pendiente de verificar.",
         generic: "No se pudo guardar. Inténtalo de nuevo.",
       },
     },
@@ -356,6 +412,7 @@ const es: Dictionary = {
         customer_required: "El pedido no tiene cliente.",
         invalid_partial: "El importe debe ser mayor que 0 y menor que el total.",
         method_required: "Elige un método de pago.",
+        duplicate_payment_ref: "Este número de transacción ya está registrado.",
         generic: "No se pudo guardar. Inténtalo de nuevo.",
       },
     },
@@ -484,7 +541,26 @@ const fr: Dictionary = {
           generic: "Échec de l'enregistrement. Réessayez.",
         },
       },
-      receipt: { title: "Reçu", date: "Date", type: "Type", customer: "Client", amount: "Montant", previousBalance: "Ancien solde", newBalance: "Nouveau solde", method: "Mode", reference: "Référence", thanks: "Merci", copy: "Copier le texte", copied: "Copié", copyFailed: "Copie impossible", openWhatsApp: "Ouvrir WhatsApp", close: "Fermer" },
+      payments: {
+        tabCustomers: "Clients",
+        tabPayments: "Paiements",
+        title: "Paiements numériques",
+        empty: "Aucun paiement numérique pour l'instant.",
+        pendingNote: "Il restera en attente de vérification : la dette n'est pas réduite tant que vous ne le confirmez pas.",
+        listHint: "Vérifiez chaque paiement dans votre appli (Bankily…). Seuls les paiements vérifiés réduisent la dette.",
+        status: { pending_verification: "En attente de vérification", verified: "Vérifié", rejected: "Rejeté" },
+        confirm: "Confirmer le paiement",
+        reject: "Rejeter",
+        editRef: "Corriger le n°",
+        saveRef: "Enregistrer",
+        cancel: "Annuler",
+        refLabel: "N° de transaction",
+        syncErrors: {
+          duplicate_payment_ref: "Ce numéro de transaction existe déjà pour un autre paiement de la boutique. Vérifiez le reçu avant de réessayer.",
+          other: "Le serveur n'a pas accepté ce changement. Vérifiez-le.",
+        },
+      },
+      receipt: { title: "Reçu", date: "Date", type: "Type", customer: "Client", amount: "Montant", previousBalance: "Ancien solde", newBalance: "Nouveau solde", method: "Mode", reference: "Référence", status: "Statut", thanks: "Merci", copy: "Copier le texte", copied: "Copié", copyFailed: "Copie impossible", openWhatsApp: "Ouvrir WhatsApp", close: "Fermer" },
       title: "Comptes",
       hint: "Dettes et paiements par client.",
       totalReceivable: "Total à encaisser",
@@ -514,6 +590,10 @@ const fr: Dictionary = {
         invalid_amount: "Saisissez un montant valide.",
         customer_not_found: "Choisissez un client.",
         method_required: "Choisissez un mode de paiement.",
+        duplicate_payment_ref: "Ce numéro de transaction est déjà enregistré.",
+        reference_required: "Saisissez le numéro de transaction.",
+        entry_not_found: "Paiement introuvable.",
+        invalid_transition: "Ce paiement n'est plus en attente de vérification.",
         generic: "Échec de l'enregistrement. Réessayez.",
       },
     },
@@ -557,6 +637,7 @@ const fr: Dictionary = {
         customer_required: "La commande n'a pas de client.",
         invalid_partial: "Le montant doit être supérieur à 0 et inférieur au total.",
         method_required: "Choisissez un mode de paiement.",
+        duplicate_payment_ref: "Ce numéro de transaction est déjà enregistré.",
         generic: "Échec de l'enregistrement. Réessayez.",
       },
     },
@@ -697,7 +778,26 @@ const ar: Dictionary = {
           generic: "تعذّر الحفظ. حاول مرة أخرى.",
         },
       },
-      receipt: { title: "إيصال", date: "التاريخ", type: "النوع", customer: "الزبون", amount: "المبلغ", previousBalance: "الرصيد السابق", newBalance: "الرصيد الجديد", method: "الطريقة", reference: "المرجع", thanks: "شكرًا لكم", copy: "نسخ النص", copied: "تم النسخ", copyFailed: "تعذّر النسخ", openWhatsApp: "فتح واتساب", close: "إغلاق" },
+      payments: {
+        tabCustomers: "الزبائن",
+        tabPayments: "المدفوعات",
+        title: "المدفوعات الرقمية",
+        empty: "لا توجد مدفوعات رقمية بعد.",
+        pendingNote: "ستبقى بانتظار التحقق: لا يُخصم الدين حتى تؤكدها.",
+        listHint: "تحقق من كل دفعة في تطبيقك (بنكيلي…). فقط الدفعات المؤكدة تخصم من الدين.",
+        status: { pending_verification: "بانتظار التحقق", verified: "تم التحقق", rejected: "مرفوض" },
+        confirm: "تأكيد الدفعة",
+        reject: "رفض",
+        editRef: "تصحيح الرقم",
+        saveRef: "حفظ",
+        cancel: "إلغاء",
+        refLabel: "رقم العملية",
+        syncErrors: {
+          duplicate_payment_ref: "رقم المعاملة هذا مسجل بالفعل في دفعة أخرى لهذا المتجر. يرجى التحقق من الإيصال قبل المحاولة مرة أخرى.",
+          other: "لم يقبل الخادم هذا التغيير. راجعه.",
+        },
+      },
+      receipt: { title: "إيصال", date: "التاريخ", type: "النوع", customer: "الزبون", amount: "المبلغ", previousBalance: "الرصيد السابق", newBalance: "الرصيد الجديد", method: "الطريقة", reference: "المرجع", status: "الحالة", thanks: "شكرًا لكم", copy: "نسخ النص", copied: "تم النسخ", copyFailed: "تعذّر النسخ", openWhatsApp: "فتح واتساب", close: "إغلاق" },
       title: "الحسابات",
       hint: "الديون والدفعات لكل زبون.",
       totalReceivable: "إجمالي المستحق",
@@ -727,6 +827,10 @@ const ar: Dictionary = {
         invalid_amount: "أدخل مبلغًا صحيحًا.",
         customer_not_found: "اختر زبونًا.",
         method_required: "اختر طريقة الدفع.",
+        duplicate_payment_ref: "رقم العملية هذا مسجّل مسبقًا.",
+        reference_required: "اكتب رقم العملية.",
+        entry_not_found: "لم يُعثر على الدفعة.",
+        invalid_transition: "هذه الدفعة لم تعد بانتظار التحقق.",
         generic: "تعذّر الحفظ. حاول مرة أخرى.",
       },
     },
@@ -770,6 +874,7 @@ const ar: Dictionary = {
         customer_required: "لا يوجد زبون لهذا الطلب.",
         invalid_partial: "يجب أن يكون المبلغ أكبر من 0 وأقل من المجموع.",
         method_required: "اختر طريقة الدفع.",
+        duplicate_payment_ref: "رقم العملية هذا مسجّل مسبقًا.",
         generic: "تعذّر الحفظ. حاول مرة أخرى.",
       },
     },

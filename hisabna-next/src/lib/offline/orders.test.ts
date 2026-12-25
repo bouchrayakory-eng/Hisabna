@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { OfflineDB } from "./db";
+import { setPaymentStatus } from "./ledger";
 import { closeOrder, importOrder, orderStatus, OrderError } from "./orders";
 
 let db: OfflineDB;
@@ -77,7 +78,10 @@ describe("closeOrder", () => {
       ["debt", 1600, o.id],
       ["payment", 1000, o.id],
     ]);
-    expect(entries[1]).toMatchObject({ method: "bankily", referenceCode: "TX9" });
+    // Bankily nace pendiente de verificar: NO descuenta hasta que el tendero lo confirme.
+    expect(entries[1]).toMatchObject({ method: "bankily", referenceCode: "TX9", status: "pending_verification" });
+    expect((await db.customers.get(o.customerId!))?.balance).toBe(1600);
+    await setPaymentStatus(entries[1]!.id, "verified", {}, db);
     expect((await db.customers.get(o.customerId!))?.balance).toBe(600);
     const ledgerQ = (await db.sync_queue.toArray()).filter((q) => q.entity === "ledger");
     expect(ledgerQ.map((q) => q.payload.order_id)).toEqual([o.id, o.id]);

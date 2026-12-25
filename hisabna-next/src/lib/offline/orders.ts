@@ -1,5 +1,5 @@
 import { getDb, type LocalCustomer, type LocalOrder, type OfflineDB, type OrderLine, type PayMethod, type Settlement } from "./db";
-import { appendLedgerEntry } from "./ledger";
+import { appendLedgerEntry, RecordLedgerError } from "./ledger";
 import { enqueueCustomer, enqueueOrder } from "./syncQueue";
 import { normalizePhone } from "../money";
 
@@ -20,7 +20,8 @@ export type OrderErrorCode =
   | "already_closed"
   | "customer_required"
   | "invalid_partial"
-  | "method_required";
+  | "method_required"
+  | "duplicate_payment_ref";
 
 export class OrderError extends Error {
   constructor(readonly code: OrderErrorCode) {
@@ -135,11 +136,17 @@ export async function closeOrder(
       await appendLedgerEntry(db, { customerId: order.customerId, kind: "debt", amount: order.total, orderId: order.id }, ts);
       if (paid > 0) {
         // +1 ms: la deuda precede al abono en el historial.
-        await appendLedgerEntry(
-          db,
-          { customerId: order.customerId, kind: "payment", amount: paid, method: input.method, orderId: order.id, referenceCode: input.reference },
-          ts + 1,
-        );
+        try {
+          await appendLedgerEntry(
+            db,
+            { customerId: order.customerId, kind: "payment", amount: paid, method: input.method, orderId: order.id, referenceCode: input.reference },
+            ts + 1,
+          );
+        } catch (e) {
+          // Recibo ya registrado: se aborta TODO el cierre (la transacción revierte también la deuda).
+          if (e instanceof RecordLedgerError && e.code === "duplicate_payment_ref") throw new OrderError("duplicate_payment_ref");
+          throw e;
+        }
       }
     }
 

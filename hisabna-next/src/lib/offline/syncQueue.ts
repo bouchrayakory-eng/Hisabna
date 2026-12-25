@@ -1,4 +1,4 @@
-import type { LocalCustomer, LocalOrder, OfflineDB, SyncQueueItem } from "./db";
+import type { LocalCustomer, LocalLedgerEntry, LocalOrder, OfflineDB, SyncQueueItem } from "./db";
 
 // Solo `import type` desde db.ts: db.ts importa estos constructores en su migración v4.
 
@@ -46,6 +46,28 @@ export function orderQueueItem(o: LocalOrder, ts: number): SyncQueueItem {
       source_id: o.sourceId ?? null,
       created_at: new Date(o.createdAt).toISOString(),
       closed_at: o.closedAt !== undefined ? new Date(o.closedAt).toISOString() : null,
+    },
+    status: "pending",
+    attempts: 0,
+    nextRetryAt: 0,
+    lastError: null,
+    createdAt: ts,
+  };
+}
+
+/** Confirmación / rechazo / corrección de referencia de un abono: estado completo, idempotente en el servidor. */
+export function paymentUpdateQueueItem(e: LocalLedgerEntry, ts: number): SyncQueueItem {
+  const clientTxId = crypto.randomUUID();
+  return {
+    entity: "ledger_status",
+    entityId: e.id,
+    clientTxId,
+    payload: {
+      client_tx_id: clientTxId,
+      ledger_client_tx_id: e.clientTxId,
+      status: e.status ?? "verified",
+      reference_code: e.referenceCode ?? null,
+      verified_at: e.verifiedAt !== undefined ? new Date(e.verifiedAt).toISOString() : null,
     },
     status: "pending",
     attempts: 0,
