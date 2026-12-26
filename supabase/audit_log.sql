@@ -1,10 +1,10 @@
 -- =====================================================================
 -- Hisabna - registro de auditoría de borrados / archivados (audit_log)
 --
---  >>>>>>>>>>>>>>>>>>>>>>>>  SIN EJECUTAR  <<<<<<<<<<<<<<<<<<<<<<<<
---  Este script NO se ha aplicado en ninguna base de datos. Revísalo y ejecútalo tú en el editor SQL
---  de Supabase. Hasta entonces la app funciona igual: los registros quedan en el dispositivo
---  (IndexedDB, tabla audit_log) y se suben solos cuando la tabla exista.
+--  ESTADO: EJECUTADO el 2026-12-26 en el editor SQL de Supabase (por la persona responsable del proyecto).
+--  Es idempotente: volver a ejecutarlo es seguro. Si la tabla no existe en otro entorno (staging, local),
+--  la app funciona igual: los registros quedan en el dispositivo (IndexedDB, tabla audit_log) y se suben
+--  solos cuando la tabla exista.
 --
 -- Qué hace:
 --   * Tabla audit_log: quién borró/archivó qué, cuándo y con qué datos clave (summary_json).
