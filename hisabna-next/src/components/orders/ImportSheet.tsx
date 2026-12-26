@@ -31,7 +31,7 @@ export function ImportSheet({ locale, t, onClose, onImported }: Props) {
     setBusy(true);
     setError(null);
     try {
-      onImported(await importOrder({ ...parsed, lines: rec.lines.map((r) => r.line) }));
+      onImported(await importOrder({ ...parsed, lines: rec.lines.map((r) => r.line), priceAdjusted: rec.changes.length > 0 }));
     } catch (e) {
       setError(e instanceof OrderError ? t.errors[e.code] : t.errors.generic);
       lockRef.current = false;

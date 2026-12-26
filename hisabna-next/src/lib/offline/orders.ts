@@ -36,6 +36,8 @@ export type ImportOrderInput = {
   lines: OrderLine[];
   /** Si ya existe un pedido con este id se devuelve ese, sin tocar clientes ni stock. */
   sourceId?: string | undefined;
+  /** Algún precio del mensaje difería del catálogo (se marca en el pedido para mostrarlo en la lista). */
+  priceAdjusted?: boolean | undefined;
 };
 
 const validLine = (l: OrderLine) =>
@@ -86,6 +88,48 @@ export async function importOrder(
       paid: 0,
       createdAt: ts,
       ...(input.sourceId ? { sourceId: input.sourceId } : {}),
+      ...(input.priceAdjusted ? { priceAdjusted: true } : {}),
+    };
+    await db.orders.add(order);
+    await enqueueOrder(db, order, ts);
+    return order;
+  });
+}
+
+export type CreateOrderInput = {
+  customerId: string;
+  /** Solo productId y qty cuentan: nombre y precio salen SIEMPRE del catálogo local. */
+  lines: { productId: string; qty: number }[];
+};
+
+/**
+ * Pedido de mostrador: cliente existente + productos del catálogo activo. Descuenta stock (si lo hay)
+ * y encola el pedido; un único commit local, igual que importOrder.
+ */
+export async function createOrder(input: CreateOrderInput, db: OfflineDB = getDb(), now: () => number = Date.now): Promise<LocalOrder> {
+  if (input.lines.length === 0 || !input.lines.every((l) => Number.isSafeInteger(l.qty) && l.qty > 0)) throw new OrderError("empty");
+  return db.transaction("rw", db.customers, db.orders, db.products, db.sync_queue, async () => {
+    const customer = await db.customers.get(input.customerId);
+    if (!customer) throw new OrderError("customer_required");
+    const ts = now();
+    const lines: OrderLine[] = [];
+    for (const l of input.lines) {
+      const p = await db.products.get(l.productId);
+      if (!p || !p.active) throw new OrderError("empty");
+      if (p.stock !== null) await db.products.update(p.id, { stock: Math.max(0, p.stock - l.qty), updatedAt: ts });
+      lines.push({ productId: p.id, name: p.name, price: p.price, qty: l.qty });
+    }
+    const total = orderTotal(lines);
+    if (total <= 0) throw new OrderError("empty");
+    const order: LocalOrder = {
+      id: crypto.randomUUID(),
+      customerId: customer.id,
+      buyerName: customer.name,
+      buyerPhone: customer.phone,
+      lines,
+      total,
+      paid: 0,
+      createdAt: ts,
     };
     await db.orders.add(order);
     await enqueueOrder(db, order, ts);

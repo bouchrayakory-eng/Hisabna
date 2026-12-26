@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MoneyText } from "@/components/MoneyText";
-import { Sheet } from "@/components/ui/Sheet";
+import { ThemeSelector } from "@/components/ThemeSelector";
+import { useSync } from "@/components/sync-context";
+import Link from "next/link";
+import { useConfirm } from "@/components/ui/ConfirmSheet";
 import { locales, localeMeta, type Locale } from "@/i18n/config";
 import type { CatalogStrings } from "@/i18n/dictionaries";
 import { getDb, watch, type LocalProduct } from "@/lib/offline/db";
@@ -10,6 +13,10 @@ import { archiveProduct, ProductError, restoreProduct, saveProduct } from "@/lib
 import { setSetting, useShopSettings } from "@/lib/offline/settings";
 import { digitsOnly, normalizePhone, parseAmount } from "@/lib/money";
 import { buildCatalogLink } from "@/lib/orderLink";
+import { normalizeText } from "@/lib/search";
+import { countPendingAudit } from "@/lib/offline/audit";
+import { flushAuditRemote } from "@/lib/supabase/auditSync";
+import { currentUserId } from "@/lib/supabase/session";
 
 const inputCls = "h-11 w-full rounded-card border border-line bg-bone px-3 text-base outline-none";
 
@@ -24,6 +31,9 @@ async function copyText(text: string): Promise<boolean> {
 
 export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }) {
   const [products, setProducts] = useState<LocalProduct[] | null>(null);
+  const [view, setView] = useState<"active" | "archived">("active");
+  const [query, setQuery] = useState("");
+  const { pending } = useSync();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -33,25 +43,41 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
   const nameRef = useRef<HTMLInputElement>(null);
   // Baja lógica con "Deshacer" breve: el producto se archiva ya, pero se puede reactivar unos segundos.
   const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
+  const [auditPending, setAuditPending] = useState(0);
+  useEffect(() => watch(() => countPendingAudit(getDb()), setAuditPending), []);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 
-  // Producto pendiente de confirmar: nada se archiva hasta pulsar "Archivar".
-  const [confirming, setConfirming] = useState<LocalProduct | null>(null);
+  // Nada se archiva hasta confirmar en el diálogo (Cancelar tiene el foco por defecto).
+  const { ask, dialog: confirmDialog } = useConfirm();
   const [archiving, setArchiving] = useState(false);
 
   async function onArchive(p: LocalProduct) {
     if (archiving) return;
+    const ok = await ask({
+      title: t.confirmArchiveTitle,
+      body: (
+        <>
+          <bdi className="font-semibold text-ink">{p.name}</bdi>
+          <br />
+          {t.confirmArchiveBody.replace("{name}", p.name)}
+        </>
+      ),
+      confirmLabel: t.confirmArchive,
+      cancelLabel: t.cancel,
+      tone: "danger",
+    });
+    if (!ok) return;
     setArchiving(true);
     try {
-      await archiveProduct(p.id);
+      await archiveProduct(p.id, Date.now(), getDb(), { actorUserId: await currentUserId() });
     } catch {
       setError(t.errors.generic);
       return;
     } finally {
       setArchiving(false);
-      setConfirming(null);
     }
+    void flushAuditRemote(); // registro de auditoría: sube si hay sesión; si no, queda en la cola local
     if (editingId === p.id) resetForm();
     clearTimeout(undoTimer.current);
     setUndo({ id: p.id, name: p.name });
@@ -67,12 +93,26 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
   }
 
   // Los booleanos no son indexables en IndexedDB: se filtra en memoria.
-  useEffect(
-    () => watch(async () => (await getDb().products.toArray()).filter((p) => p.active), setProducts),
-    [],
-  );
+  useEffect(() => watch(() => getDb().products.toArray(), setProducts), []);
 
-  const sorted = useMemo(() => [...(products ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [products]);
+  const active = useMemo(() => (products ?? []).filter((p) => p.active), [products]);
+  const archivedCount = (products?.length ?? 0) - active.length;
+  // El enlace de pedido solo ofrece productos activos.
+  const sorted = useMemo(() => [...active].sort((a, b) => a.name.localeCompare(b.name)), [active]);
+  const shown = useMemo(() => {
+    const q = normalizeText(query);
+    return (products ?? [])
+      .filter((p) => p.active === (view === "active") && (q === "" || normalizeText(p.name).includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [products, view, query]);
+
+  async function onRestore(p: LocalProduct) {
+    try {
+      await restoreProduct(p.id);
+    } catch {
+      setError(t.errors.generic);
+    }
+  }
 
   function resetForm() {
     setEditingId(null);
@@ -185,71 +225,122 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
         </div>
       )}
 
-      {confirming && (
-        <Sheet title={t.confirmArchiveTitle} closeLabel={t.cancel} onClose={() => setConfirming(null)} busy={archiving}>
-          <p className="text-sm text-ink-muted">
-            <bdi className="font-semibold text-ink">{confirming.name}</bdi>
-            <br />
-            {t.confirmArchiveBody.replace("{name}", confirming.name)}
-          </p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setConfirming(null)}
-              disabled={archiving}
-              className="min-h-[52px] rounded-card border border-line text-sm font-semibold active:bg-bone-strong disabled:opacity-50"
-            >
-              {t.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={() => void onArchive(confirming)}
-              disabled={archiving}
-              className="min-h-[52px] rounded-card border border-debt bg-paper text-sm font-semibold text-debt active:bg-debt-soft disabled:opacity-50"
-            >
-              {t.confirmArchive}
-            </button>
-          </div>
-        </Sheet>
+      {confirmDialog}
+
+      {pending > 0 && (
+        <p role="status" className="mt-3 rounded-card border border-line bg-bone px-3 py-2 text-xs tabular-nums text-ink-muted">
+          {t.queuePending.replace("{count}", String(pending))}
+        </p>
       )}
+
+      {/* Activos / Archivados (con contador) y buscador */}
+      <div role="radiogroup" aria-label={t.title} className="mt-3 grid grid-cols-2 gap-1 rounded-card border border-line bg-bone p-1">
+        {(["active", "archived"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={view === v}
+            onClick={() => setView(v)}
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium ${
+              view === v ? "bg-primary text-primary-ink" : "text-ink-muted active:bg-bone-strong"
+            }`}
+          >
+            <span className="truncate">{t.filters[v]}</span>
+            <span dir="ltr" className="font-bold tabular-nums">
+              {v === "active" ? active.length : archivedCount}
+            </span>
+          </button>
+        ))}
+      </div>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t.searchPlaceholder}
+        aria-label={t.searchLabel}
+        autoComplete="off"
+        className={`${inputCls} mt-2`}
+      />
 
       {products !== null && (
         <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-bone">
-          {sorted.map((p) => (
-            <li key={p.id} className="flex items-stretch">
-              <button
-                type="button"
-                onClick={() => startEdit(p)}
-                className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-start active:bg-bone-strong"
-              >
+          {shown.map((p) =>
+            p.active ? (
+              <li key={p.id} className="flex items-stretch">
+                {/* Toda la fila edita (acción frecuente); archivar queda aparte, discreto y con confirmación. */}
+                <button
+                  type="button"
+                  onClick={() => startEdit(p)}
+                  aria-label={`${t.edit}: ${p.name}`}
+                  className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-start active:bg-bone-strong"
+                >
+                  <span className="min-w-0">
+                    <bdi className="block truncate text-base font-semibold leading-tight">{p.name}</bdi>
+                    {p.stock !== null && (
+                      <span className={`block text-xs leading-tight tabular-nums ${p.stock === 0 ? "text-debt" : "text-ink-muted"}`}>
+                        {p.stock === 0 ? t.outOfStock : t.inStock.replace("{count}", String(p.stock))}
+                      </span>
+                    )}
+                  </span>
+                  <MoneyText amount={p.price} locale={locale} className="shrink-0 text-base font-bold" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onArchive(p)}
+                  aria-label={`${t.remove}: ${p.name}`}
+                  title={t.remove}
+                  className="grid w-11 shrink-0 place-items-center border-s border-line text-ink-muted/60 active:bg-bone-strong active:text-ink"
+                >
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M4 5h16v4H4V5Zm1 4v10h14V9M10 13h4" />
+                  </svg>
+                </button>
+              </li>
+            ) : (
+              <li key={p.id} className="flex min-h-14 items-center justify-between gap-3 px-3 py-2">
                 <span className="min-w-0">
-                  <span className="block truncate text-base font-semibold leading-tight">{p.name}</span>
-                  {p.stock !== null && (
-                    <span className={`block text-xs leading-tight tabular-nums ${p.stock === 0 ? "text-debt" : "text-ink-muted"}`}>
-                      {p.stock === 0 ? t.outOfStock : t.inStock.replace("{count}", String(p.stock))}
-                    </span>
-                  )}
+                  <bdi className="block truncate text-base font-medium leading-tight text-ink-muted">{p.name}</bdi>
+                  <span className="mt-0.5 inline-flex items-center gap-2 text-xs text-ink-muted">
+                    <span className="rounded-full border border-line bg-paper px-2 font-semibold leading-5">{t.archivedBadge}</span>
+                    <MoneyText amount={p.price} locale={locale} className="text-xs" />
+                  </span>
                 </span>
-                <MoneyText amount={p.price} locale={locale} className="shrink-0 text-[15px]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(p)}
-                aria-label={`${t.remove}: ${p.name}`}
-                className="grid w-11 shrink-0 place-items-center text-ink-muted/60 active:bg-bone-strong active:text-ink"
-              >
-                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M4 5h16v4H4V5Zm1 4v10h14V9M10 13h4" />
-                </svg>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => void onRestore(p)}
+                  aria-label={`${t.restore}: ${p.name}`}
+                  className="min-h-11 shrink-0 rounded-card border border-line bg-paper px-3 text-sm font-semibold active:bg-bone-strong"
+                >
+                  {t.restore}
+                </button>
+              </li>
+            ),
+          )}
+          {shown.length === 0 && (
+            <li className="px-3 py-6 text-center text-sm text-ink-muted">
+              {query.trim() !== "" ? t.noResults : view === "archived" ? t.emptyArchived : t.empty}
             </li>
-          ))}
-          {sorted.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-muted">{t.empty}</li>}
+          )}
         </ul>
       )}
 
       <SharePanel locale={locale} t={t} products={sorted} />
+
+      <ThemeSelector t={t.theme} />
+
+      <Link
+        href={`/${locale}/audit`}
+        className="mt-4 flex min-h-12 items-center justify-between rounded-card border border-line bg-bone px-3 text-sm font-medium active:bg-bone-strong"
+      >
+        {t.auditLink}
+        <span className="flex items-center gap-2 text-xs tabular-nums text-ink-muted">
+          {auditPending > 0 && <span>{t.auditPending.replace("{count}", String(auditPending))}</span>}
+          <span aria-hidden className="text-base rtl:-scale-x-100">
+            ›
+          </span>
+        </span>
+      </Link>
     </section>
   );
 }

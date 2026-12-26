@@ -20,6 +20,8 @@
   --primary: #0f5c4c;
   --primary-ink: #ffffff;  /* texto sobre primario */
   --primary-soft: #dcebe6;
+  --primary-fg: var(--primary);  /* primario como COLOR DE TEXTO sobre superficies (en oscuro es más claro) */
+  --on-amber: #161817;     /* texto sobre fondos ámbar (siempre oscuro, en ambos temas) */
 
   /* Deuda (óxido): importes adeudados */
   --debt: #a8501c;
@@ -44,4 +46,35 @@
   --nav-height: 3.75rem;
   --header-height: 3rem;
   --status-height: 1.5rem;
+}
+
+/*
+ * Tema oscuro. Se activa con data-theme="dark" en <html>: lo fija un script inline antes del primer pintado
+ * a partir de la preferencia guardada (localStorage "hisabna.theme": system | light | dark), resolviendo
+ * "system" con prefers-color-scheme (ver src/lib/theme.ts). Solo se redefinen los tokens base y los de estado;
+ * los alias (--bone, --payment, --debt-soft...) se recalculan solos.
+ */
+:root[data-theme="dark"] {
+  --paper: #0f1412;
+  --surface: #171f1c;
+  --surface-strong: #1f2a26;
+  --border-color: #26322e;
+
+  --ink: #f2f4f2;
+  --ink-muted: #9ca8a3;
+
+  --primary: #1a8a73;
+  --primary-ink: #ffffff;
+  --primary-soft: #10331d;
+  --primary-fg: #3fbf9f;
+
+  --debt: #e9955f;         /* óxido aclarado: contraste >= 7:1 sobre la superficie oscura */
+  --accent: #fbbf24;
+
+  --status-pending-fg: #fbbf24;
+  --status-pending-bg: #3b2a0c;
+  --status-verified-fg: #4ade80;
+  --status-verified-bg: #10331d;
+  --status-rejected-fg: #f87171;
+  --status-rejected-bg: #3b1212;
 }

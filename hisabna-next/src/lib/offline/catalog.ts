@@ -1,3 +1,4 @@
+import { recordAuditSafe } from "./audit";
 import { getDb, type LocalProduct, type OfflineDB } from "./db";
 
 export type ProductInput = {
@@ -46,9 +47,30 @@ export async function saveProduct(input: ProductInput, now: number = Date.now())
   return product;
 }
 
-/** Baja lógica: los pedidos antiguos conservan nombre y precio en sus líneas. */
-export async function archiveProduct(id: string, now: number = Date.now(), db: OfflineDB = getDb()): Promise<void> {
+/**
+ * Baja lógica: los pedidos antiguos conservan nombre y precio en sus líneas.
+ * Deja constancia en el registro de auditoría (si falla el registro, el archivado sigue adelante).
+ */
+export async function archiveProduct(
+  id: string,
+  now: number = Date.now(),
+  db: OfflineDB = getDb(),
+  opts: { actorUserId?: string | undefined } = {},
+): Promise<void> {
+  const product = await db.products.get(id);
   await db.products.update(id, { active: false, updatedAt: now });
+  if (!product) return;
+  await recordAuditSafe(
+    {
+      entityType: "product",
+      entityId: id,
+      action: "soft_delete",
+      actorUserId: opts.actorUserId,
+      summary: { name: product.name, price: product.price, stock: product.stock },
+    },
+    db,
+    () => now,
+  );
 }
 
 /** Deshace la baja lógica. Nada se borra físicamente, así que no hay datos que recuperar. */

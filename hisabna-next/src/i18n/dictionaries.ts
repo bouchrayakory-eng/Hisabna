@@ -37,6 +37,8 @@ export type StoreNoticeStrings = {
   keepLocal: string;
   discard: string;
   discardTitle: string;
+  /** Casilla que hay que marcar para habilitar "borrar" (acción de alto impacto). */
+  discardAck: string;
   /** Usa {count} = operaciones aún sin sincronizar. */
   discardWarning: string;
   confirmDiscard: string;
@@ -55,7 +57,11 @@ export type StoreNoticeStrings = {
   localOnly: string;
 };
 
+export type ThemeStrings = { title: string; system: string; light: string; dark: string };
+
 export type CatalogStrings = {
+  /** Selector de apariencia (Ajustes). */
+  theme: ThemeStrings;
   /** Aviso tras archivar (baja lógica); usa {name}. */
   archived: string;
   undo: string;
@@ -64,6 +70,21 @@ export type CatalogStrings = {
   /** Usa {name}; aclara que el historial de pedidos se conserva. */
   confirmArchiveBody: string;
   confirmArchive: string;
+  /** Enlace al historial de eliminados/auditoría. */
+  auditLink: string;
+  /** Contador junto al enlace; usa {count} = registros de auditoría sin subir. */
+  auditPending: string;
+  searchPlaceholder: string;
+  searchLabel: string;
+  /** Filtro Activos / Archivados. */
+  filters: { active: string; archived: string };
+  archivedBadge: string;
+  restore: string;
+  edit: string;
+  emptyArchived: string;
+  noResults: string;
+  /** Usa {count}: cambios locales aún sin sincronizar. */
+  queuePending: string;
   title: string;
   hint: string;
   addTitle: string;
@@ -123,6 +144,20 @@ export type OrdersStrings = {
   noResults: string;
   credit: string;
   importButton: string;
+  /** CTA principal de la vista. */
+  newOrder: string;
+  newTitle: string;
+  newProductsLabel: string;
+  /** Catálogo activo vacío: dónde crear productos. */
+  newNoProducts: string;
+  newCreate: string;
+  qtyMore: string;
+  qtyLess: string;
+  /** Chip de ajuste: algún precio del mensaje difería del catálogo. */
+  priceAdjusted: string;
+  whatsappAria: string;
+  /** Usa {count}: cambios locales aún sin sincronizar. */
+  queuePending: string;
   importTitle: string;
   importHint: string;
   importPlaceholder: string;
@@ -190,8 +225,32 @@ export type NewCustomerStrings = {
 export type PaymentsStrings = {
   tabCustomers: string;
   tabPayments: string;
-  /** Chip de filtro rápido: abonos Bankily pendientes de verificar. */
-  filterBankilyPending: string;
+  /** Cabecera: usa {count} = abonos en pending_verification. */
+  pendingCount: string;
+  pendingNone: string;
+  /** Filtros segmentados por estado (etiquetas cortas: caben en 4 columnas). */
+  filters: { pending_verification: string; verified: string; rejected: string; all: string };
+  searchPlaceholder: string;
+  searchLabel: string;
+  noResults: string;
+  copyRef: string;
+  copied: string;
+  /** Botón secundario de la tarjeta (el largo "Rechazar pago" sería demasiado ancho). */
+  rejectShort: string;
+  /** Usan {when} = fecha/hora relativa. */
+  verifiedOn: string;
+  rejectedOn: string;
+  rejectReasonLabel: string;
+  reasons: { not_received: string; wrong_amount: string; wrong_ref: string; other: string };
+  rejectTitle: string;
+  rejectWarning: string;
+  confirmReject: string;
+  /** Enlace al historial de auditoría desde un pago rechazado. */
+  auditTrail: string;
+  /** Sin tienda vinculada: la consulta funciona, los cambios no se suben todavía. */
+  localOnly: string;
+  /** Usa {count}: cambios de pagos aún en la cola local. */
+  queuePending: string;
   title: string;
   empty: string;
   /** Aviso bajo el selector de método (pagos digitales): no descuenta hasta verificar. */
@@ -199,14 +258,49 @@ export type PaymentsStrings = {
   /** Explicación fija sobre la lista: qué significa "pendiente". */
   listHint: string;
   status: { pending_verification: string; verified: string; rejected: string };
-  confirm: string;
-  reject: string;
+  /** Botón de la lista: abre el modal de confirmación (no verifica por sí solo). */
+  verifyPayment: string;
+  verifyTitle: string;
+  verifyCustomer: string;
+  verifyAmount: string;
+  verifyRef: string;
+  verifyNoRef: string;
+  /** Aviso del modal: descuenta deuda y queda como verificado. */
+  verifyWarning: string;
+  confirmVerification: string;
   editRef: string;
   saveRef: string;
   cancel: string;
   refLabel: string;
   /** Avisos de sincronización mostrados junto al abono (motivo guardado en syncError). */
   syncErrors: { duplicate_payment_ref: string; other: string };
+};
+
+export type AuditStrings = {
+  title: string;
+  hint: string;
+  back: string;
+  filterLabel: string;
+  /** Chips de filtro (plural; "payment" = pagos Bankily). */
+  filters: { all: string; product: string; customer: string; order: string; payment: string };
+  /** Aviso cuando no hay tienda vinculada / sesión: los registros solo viven en este dispositivo. */
+  localOnly: string;
+  /** Contador discreto; usa {count}. */
+  pending: string;
+  /** Etiqueta del autor (id corto del usuario). */
+  actor: string;
+  entities: { product: string; customer: string; order: string; payment: string };
+  actions: { soft_delete: string; delete: string };
+  /** Etiquetas de las claves de summary_json; las desconocidas se muestran con su clave. */
+  fields: Record<string, string>;
+  /** Traducción de valores enumerados (method, outcome). */
+  values: Record<string, string>;
+  yes: string;
+  no: string;
+  noSession: string;
+  synced: string;
+  pendingSync: string;
+  empty: string;
 };
 
 export type AccountsStrings = {
@@ -279,6 +373,7 @@ export type Dictionary = {
     accounts: AccountsStrings;
     orders: OrdersStrings;
     catalog: CatalogStrings;
+    audit: AuditStrings;
     publicOrder: PublicOrderStrings;
   };
 };
@@ -303,6 +398,7 @@ const es: Dictionary = {
     keepLocal: "Mantener en local sin sincronizar",
     discard: "Descartar datos locales y usar esta tienda",
     discardTitle: "¿Borrar los datos de este dispositivo?",
+    discardAck: "Entiendo que se borrarán estos datos y no se pueden recuperar.",
     discardWarning: "Se borrarán clientes, pedidos, saldos y {count} operaciones sin sincronizar. Esta acción no se puede deshacer.",
     confirmDiscard: "Sí, borrar y usar esta tienda",
     cancel: "Cancelar",
@@ -365,9 +461,33 @@ const es: Dictionary = {
         pendingNote: "Quedará pendiente de verificar: no descuenta la deuda hasta que lo confirmes.",
         listHint: "Comprueba cada pago en tu app (Bankily…). Solo los verificados descuentan la deuda.",
         status: { pending_verification: "Pendiente de verificar", verified: "Verificado", rejected: "Rechazado" },
-        filterBankilyPending: "Bankily pendientes",
-        confirm: "Confirmar pago",
-        reject: "Rechazar",
+        verifyPayment: "Verificar pago",
+        verifyTitle: "Verificar pago Bankily",
+        verifyCustomer: "Cliente",
+        verifyAmount: "Importe",
+        verifyRef: "Referencia",
+        verifyNoRef: "Sin referencia",
+        verifyWarning: "Al confirmar, el importe se descontará de la deuda del cliente y el pago quedará marcado como verificado. Antes, comprueba en tu app Bankily que el dinero ha llegado.",
+        confirmVerification: "Confirmar verificación",
+        pendingCount: "{count} pendientes de verificar",
+        pendingNone: "Nada pendiente de verificar",
+        filters: { pending_verification: "Pendientes", verified: "Verificados", rejected: "Rechazados", all: "Todos" },
+        searchPlaceholder: "Referencia, cliente o teléfono",
+        searchLabel: "Buscar pagos",
+        noResults: "Ningún pago coincide.",
+        copyRef: "Copiar referencia",
+        copied: "Copiada",
+        rejectShort: "Rechazar",
+        verifiedOn: "Verificado {when}",
+        rejectedOn: "Rechazado {when}",
+        rejectReasonLabel: "Motivo del rechazo",
+        reasons: { not_received: "El dinero no llegó", wrong_amount: "Importe incorrecto", wrong_ref: "Referencia no coincide", other: "Otro motivo" },
+        rejectTitle: "Rechazar pago",
+        rejectWarning: "El pago quedará rechazado y no descontará deuda. No se puede deshacer.",
+        confirmReject: "Confirmar rechazo",
+        auditTrail: "Ver en el historial",
+        localOnly: "Sin tienda vinculada: puedes consultar y verificar, pero los cambios solo se guardan en este dispositivo por ahora.",
+        queuePending: "{count} cambios de pagos sin sincronizar",
         editRef: "Corregir nº",
         saveRef: "Guardar",
         cancel: "Cancelar",
@@ -427,6 +547,16 @@ const es: Dictionary = {
       noResults: "Sin pedidos en este filtro.",
       credit: "Fiado",
       importButton: "Importar de WhatsApp",
+    newOrder: "Nuevo pedido",
+    newTitle: "Nuevo pedido",
+    newProductsLabel: "Productos",
+    newNoProducts: "No hay productos activos. Añádelos en Catálogo.",
+    newCreate: "Crear pedido",
+    qtyMore: "Una más",
+    qtyLess: "Una menos",
+    priceAdjusted: "Precio ajustado",
+    whatsappAria: "Abrir WhatsApp con {name}",
+    queuePending: "{count} cambios sin sincronizar",
       importTitle: "Importar pedido",
       importHint: "Pega el mensaje que te envió el cliente.",
       importPlaceholder: "Pega aquí el mensaje…",
@@ -473,6 +603,7 @@ const es: Dictionary = {
       },
     },
     catalog: {
+      theme: { title: "Apariencia", system: "Sistema", light: "Claro", dark: "Oscuro" },
       title: "Catálogo",
       hint: "Productos y precios.",
       addTitle: "Nuevo producto",
@@ -489,6 +620,17 @@ const es: Dictionary = {
       confirmArchiveTitle: "¿Archivar producto?",
       confirmArchiveBody: "«{name}» dejará de aparecer en el catálogo y en el enlace de pedido. Los pedidos anteriores no cambian y puedes deshacerlo unos segundos.",
       confirmArchive: "Archivar",
+      auditLink: "Historial de eliminados",
+      auditPending: "{count} sin subir",
+      searchPlaceholder: "Buscar producto",
+      searchLabel: "Buscar en el catálogo",
+      filters: { active: "Activos", archived: "Archivados" },
+      archivedBadge: "Archivado",
+      restore: "Restaurar",
+      edit: "Editar",
+      emptyArchived: "No hay productos archivados.",
+      noResults: "Ningún producto coincide.",
+      queuePending: "{count} cambios sin sincronizar",
       remove: "Quitar",
       empty: "Aún no hay productos.",
       outOfStock: "Agotado",
@@ -511,6 +653,26 @@ const es: Dictionary = {
         not_found: "El producto ya no existe.",
         generic: "No se pudo guardar. Inténtalo de nuevo.",
       },
+    },
+    audit: {
+      title: "Historial de eliminados",
+      hint: "Registro de lo archivado o borrado en este dispositivo. Solo lectura.",
+      back: "‹ Catálogo",
+      filterLabel: "Filtrar por tipo",
+filters: { all: "Todos", product: "Productos", customer: "Clientes", order: "Pedidos", payment: "Pagos Bankily" },
+      localOnly: "Sin tienda vinculada: estos registros solo se guardan en este dispositivo y se subirán cuando inicies sesión con tu tienda.",
+      pending: "{count} pendientes de subir",
+      actor: "Usuario",
+      entities: { product: "Producto", customer: "Cliente", order: "Pedido", payment: "Pago" },
+      actions: { soft_delete: "Archivado", delete: "Eliminado" },
+      fields: { reason: "Motivo", name: "Nombre", price: "Precio", stock: "Stock", customer: "Cliente", amount: "Importe", method: "Método", payment_ref: "Referencia", phone: "Teléfono", outcome: "Resultado" },
+      values: { not_received: "El dinero no llegó", wrong_amount: "Importe incorrecto", wrong_ref: "Referencia no coincide", other: "Otro motivo", bankily: "Bankily", masrvi: "Masrvi", sedad: "Sedad", cash: "Efectivo", rejected: "Rechazado" },
+      yes: "Sí",
+      no: "No",
+      noSession: "Sin sesión",
+      synced: "Guardado en la nube",
+      pendingSync: "Pendiente de subir",
+      empty: "No hay registros.",
     },
     publicOrder: {
       title: "Haz tu pedido",
@@ -554,6 +716,7 @@ const fr: Dictionary = {
     keepLocal: "Garder en local sans synchroniser",
     discard: "Supprimer les données locales et utiliser cette boutique",
     discardTitle: "Supprimer les données de cet appareil ?",
+    discardAck: "Je comprends que ces données seront supprimées et irrécupérables.",
     discardWarning: "Les clients, commandes, soldes et {count} opérations non synchronisées seront supprimés. Cette action est irréversible.",
     confirmDiscard: "Oui, supprimer et utiliser cette boutique",
     cancel: "Annuler",
@@ -616,9 +779,33 @@ const fr: Dictionary = {
         pendingNote: "Il restera en attente de vérification : la dette n'est pas réduite tant que vous ne le confirmez pas.",
         listHint: "Vérifiez chaque paiement dans votre appli (Bankily…). Seuls les paiements vérifiés réduisent la dette.",
         status: { pending_verification: "En attente de vérification", verified: "Vérifié", rejected: "Rejeté" },
-        filterBankilyPending: "Bankily en attente",
-        confirm: "Confirmer le paiement",
-        reject: "Rejeter",
+        verifyPayment: "Vérifier le paiement",
+        verifyTitle: "Vérifier le paiement Bankily",
+        verifyCustomer: "Client",
+        verifyAmount: "Montant",
+        verifyRef: "Référence",
+        verifyNoRef: "Sans référence",
+        verifyWarning: "En confirmant, le montant sera déduit de la dette du client et le paiement sera marqué comme vérifié. Vérifiez d'abord dans votre app Bankily que l'argent est bien arrivé.",
+        confirmVerification: "Confirmer la vérification",
+        pendingCount: "{count} à vérifier",
+        pendingNone: "Rien à vérifier",
+        filters: { pending_verification: "En attente", verified: "Vérifiés", rejected: "Rejetés", all: "Tous" },
+        searchPlaceholder: "Référence, client ou téléphone",
+        searchLabel: "Rechercher des paiements",
+        noResults: "Aucun paiement ne correspond.",
+        copyRef: "Copier la référence",
+        copied: "Copiée",
+        rejectShort: "Rejeter",
+        verifiedOn: "Vérifié {when}",
+        rejectedOn: "Rejeté {when}",
+        rejectReasonLabel: "Motif du rejet",
+        reasons: { not_received: "L'argent n'est pas arrivé", wrong_amount: "Montant incorrect", wrong_ref: "Référence différente", other: "Autre motif" },
+        rejectTitle: "Rejeter le paiement",
+        rejectWarning: "Le paiement sera rejeté et ne déduira aucune dette. Irréversible.",
+        confirmReject: "Confirmer le rejet",
+        auditTrail: "Voir dans l'historique",
+        localOnly: "Aucune boutique liée : vous pouvez consulter et vérifier, mais les changements restent pour l'instant sur cet appareil.",
+        queuePending: "{count} modifications de paiements non synchronisées",
         editRef: "Corriger le n°",
         saveRef: "Enregistrer",
         cancel: "Annuler",
@@ -678,6 +865,16 @@ const fr: Dictionary = {
       noResults: "Aucune commande pour ce filtre.",
       credit: "À crédit",
       importButton: "Importer de WhatsApp",
+    newOrder: "Nouvelle commande",
+    newTitle: "Nouvelle commande",
+    newProductsLabel: "Produits",
+    newNoProducts: "Aucun produit actif. Ajoutez-en dans Catalogue.",
+    newCreate: "Créer la commande",
+    qtyMore: "Une de plus",
+    qtyLess: "Une de moins",
+    priceAdjusted: "Prix ajusté",
+    whatsappAria: "Ouvrir WhatsApp avec {name}",
+    queuePending: "{count} modifications non synchronisées",
       importTitle: "Importer une commande",
       importHint: "Collez le message envoyé par le client.",
       importPlaceholder: "Collez le message ici…",
@@ -724,6 +921,7 @@ const fr: Dictionary = {
       },
     },
     catalog: {
+      theme: { title: "Apparence", system: "Système", light: "Clair", dark: "Sombre" },
       title: "Catalogue",
       hint: "Produits et prix.",
       addTitle: "Nouveau produit",
@@ -740,6 +938,17 @@ const fr: Dictionary = {
       confirmArchiveTitle: "Archiver le produit ?",
       confirmArchiveBody: "« {name} » n'apparaîtra plus dans le catalogue ni dans le lien de commande. Les commandes passées ne changent pas et vous pouvez annuler quelques secondes.",
       confirmArchive: "Archiver",
+      auditLink: "Historique des suppressions",
+      auditPending: "{count} non envoyés",
+      searchPlaceholder: "Rechercher un produit",
+      searchLabel: "Rechercher dans le catalogue",
+      filters: { active: "Actifs", archived: "Archivés" },
+      archivedBadge: "Archivé",
+      restore: "Restaurer",
+      edit: "Modifier",
+      emptyArchived: "Aucun produit archivé.",
+      noResults: "Aucun produit ne correspond.",
+      queuePending: "{count} modifications non synchronisées",
       remove: "Retirer",
       empty: "Aucun produit pour l'instant.",
       outOfStock: "Épuisé",
@@ -762,6 +971,26 @@ const fr: Dictionary = {
         not_found: "Ce produit n'existe plus.",
         generic: "Échec de l'enregistrement. Réessayez.",
       },
+    },
+    audit: {
+      title: "Historique des suppressions",
+      hint: "Journal de ce qui a été archivé ou supprimé sur cet appareil. Lecture seule.",
+      back: "‹ Catalogue",
+      filterLabel: "Filtrer par type",
+filters: { all: "Tous", product: "Produits", customer: "Clients", order: "Commandes", payment: "Paiements Bankily" },
+      localOnly: "Aucune boutique liée : ces enregistrements restent sur cet appareil et seront envoyés quand vous vous connecterez avec votre boutique.",
+      pending: "{count} en attente d'envoi",
+      actor: "Utilisateur",
+      entities: { product: "Produit", customer: "Client", order: "Commande", payment: "Paiement" },
+      actions: { soft_delete: "Archivé", delete: "Supprimé" },
+      fields: { reason: "Motif", name: "Nom", price: "Prix", stock: "Stock", customer: "Client", amount: "Montant", method: "Méthode", payment_ref: "Référence", phone: "Téléphone", outcome: "Résultat" },
+      values: { not_received: "L'argent n'est pas arrivé", wrong_amount: "Montant incorrect", wrong_ref: "Référence différente", other: "Autre motif", bankily: "Bankily", masrvi: "Masrvi", sedad: "Sedad", cash: "Espèces", rejected: "Rejeté" },
+      yes: "Oui",
+      no: "Non",
+      noSession: "Sans session",
+      synced: "Enregistré dans le cloud",
+      pendingSync: "En attente d'envoi",
+      empty: "Aucun enregistrement.",
     },
     publicOrder: {
       title: "Passez commande",
@@ -818,6 +1047,7 @@ const ar: Dictionary = {
     keepLocal: "الإبقاء محليًا دون مزامنة",
     discard: "حذف البيانات المحلية واستخدام هذا المتجر",
     discardTitle: "هل تريد حذف بيانات هذا الجهاز؟",
+    discardAck: "أفهم أن هذه البيانات ستُحذف ولا يمكن استرجاعها.",
     discardWarning: "سيتم حذف العملاء والطلبات والأرصدة و{count} عملية غير متزامنة. لا يمكن التراجع عن هذا الإجراء.",
     confirmDiscard: "نعم، احذف واستخدم هذا المتجر",
     cancel: "إلغاء",
@@ -879,9 +1109,33 @@ const ar: Dictionary = {
         pendingNote: "ستبقى بانتظار التحقق: لا يُخصم الدين حتى تؤكدها.",
         listHint: "تحقق من كل دفعة في تطبيقك (بنكيلي…). فقط الدفعات المؤكدة تخصم من الدين.",
         status: { pending_verification: "بانتظار التحقق", verified: "تم التحقق", rejected: "مرفوض" },
-        filterBankilyPending: "بانكيلي قيد التحقق",
-        confirm: "تأكيد الدفعة",
-        reject: "رفض",
+        verifyPayment: "التحقق من الدفعة",
+        verifyTitle: "التحقق من دفعة Bankily",
+        verifyCustomer: "العميل",
+        verifyAmount: "المبلغ",
+        verifyRef: "المرجع",
+        verifyNoRef: "بدون مرجع",
+        verifyWarning: "عند التأكيد سيُخصم المبلغ من دين العميل وستُسجَّل الدفعة على أنها موثّقة. تحقق أولاً في تطبيق Bankily من وصول المبلغ.",
+        confirmVerification: "تأكيد التحقق",
+        pendingCount: "{count} بانتظار التحقق",
+        pendingNone: "لا شيء بانتظار التحقق",
+        filters: { pending_verification: "معلّقة", verified: "موثّقة", rejected: "مرفوضة", all: "الكل" },
+        searchPlaceholder: "المرجع أو العميل أو الهاتف",
+        searchLabel: "البحث في الدفعات",
+        noResults: "لا توجد دفعة مطابقة.",
+        copyRef: "نسخ المرجع",
+        copied: "تم النسخ",
+        rejectShort: "رفض",
+        verifiedOn: "تم التحقق {when}",
+        rejectedOn: "رُفضت {when}",
+        rejectReasonLabel: "سبب الرفض",
+        reasons: { not_received: "لم يصل المبلغ", wrong_amount: "مبلغ خاطئ", wrong_ref: "المرجع غير مطابق", other: "سبب آخر" },
+        rejectTitle: "رفض الدفعة",
+        rejectWarning: "ستُرفض الدفعة ولن تُخصم من الدين. لا يمكن التراجع.",
+        confirmReject: "تأكيد الرفض",
+        auditTrail: "عرض في السجل",
+        localOnly: "لا يوجد متجر مرتبط: يمكنك الاطلاع والتحقق، لكن التغييرات تبقى على هذا الجهاز حالياً.",
+        queuePending: "{count} تغييرات دفعات غير متزامنة",
         editRef: "تصحيح الرقم",
         saveRef: "حفظ",
         cancel: "إلغاء",
@@ -941,6 +1195,16 @@ const ar: Dictionary = {
       noResults: "لا توجد طلبات في هذا الفلتر.",
       credit: "دَين",
       importButton: "استيراد من واتساب",
+    newOrder: "طلب جديد",
+    newTitle: "طلب جديد",
+    newProductsLabel: "المنتجات",
+    newNoProducts: "لا توجد منتجات نشطة. أضفها من الكتالوج.",
+    newCreate: "إنشاء الطلب",
+    qtyMore: "واحدة إضافية",
+    qtyLess: "واحدة أقل",
+    priceAdjusted: "سعر معدّل",
+    whatsappAria: "فتح واتساب مع {name}",
+    queuePending: "{count} تغييرات غير متزامنة",
       importTitle: "استيراد طلب",
       importHint: "الصق الرسالة التي أرسلها الزبون.",
       importPlaceholder: "الصق الرسالة هنا…",
@@ -987,6 +1251,7 @@ const ar: Dictionary = {
       },
     },
     catalog: {
+      theme: { title: "المظهر", system: "النظام", light: "فاتح", dark: "داكن" },
       title: "الكتالوج",
       hint: "المنتجات والأسعار.",
       addTitle: "منتج جديد",
@@ -1003,6 +1268,17 @@ const ar: Dictionary = {
       confirmArchiveTitle: "أرشفة المنتج؟",
       confirmArchiveBody: "لن يظهر «{name}» بعد الآن في الكتالوج ولا في رابط الطلب. الطلبات السابقة لا تتغير ويمكنك التراجع خلال ثوانٍ.",
       confirmArchive: "أرشفة",
+      auditLink: "سجل المحذوفات",
+      auditPending: "{count} لم تُرفع",
+      searchPlaceholder: "ابحث عن منتج",
+      searchLabel: "البحث في الكتالوج",
+      filters: { active: "النشطة", archived: "المؤرشفة" },
+      archivedBadge: "مؤرشف",
+      restore: "استعادة",
+      edit: "تعديل",
+      emptyArchived: "لا توجد منتجات مؤرشفة.",
+      noResults: "لا يوجد منتج مطابق.",
+      queuePending: "{count} تغييرات غير متزامنة",
       remove: "حذف",
       empty: "لا توجد منتجات بعد.",
       outOfStock: "نفد",
@@ -1025,6 +1301,26 @@ const ar: Dictionary = {
         not_found: "لم يعد المنتج موجودًا.",
         generic: "تعذّر الحفظ. حاول مرة أخرى.",
       },
+    },
+    audit: {
+      title: "سجل المحذوفات",
+      hint: "سجل ما تمت أرشفته أو حذفه على هذا الجهاز. للقراءة فقط.",
+      back: "‹ الكتالوج",
+      filterLabel: "تصفية حسب النوع",
+filters: { all: "الكل", product: "المنتجات", customer: "العملاء", order: "الطلبات", payment: "دفعات Bankily" },
+      localOnly: "لا يوجد متجر مرتبط: تبقى هذه السجلات على هذا الجهاز وسيتم رفعها عند تسجيل الدخول بمتجرك.",
+      pending: "{count} بانتظار الرفع",
+      actor: "المستخدم",
+      entities: { product: "منتج", customer: "عميل", order: "طلب", payment: "دفعة" },
+      actions: { soft_delete: "مؤرشف", delete: "محذوف" },
+      fields: { reason: "السبب", name: "الاسم", price: "السعر", stock: "المخزون", customer: "العميل", amount: "المبلغ", method: "الطريقة", payment_ref: "المرجع", phone: "الهاتف", outcome: "النتيجة" },
+      values: { not_received: "لم يصل المبلغ", wrong_amount: "مبلغ خاطئ", wrong_ref: "المرجع غير مطابق", other: "سبب آخر", bankily: "Bankily", masrvi: "Masrvi", sedad: "Sedad", cash: "نقداً", rejected: "مرفوضة" },
+      yes: "نعم",
+      no: "لا",
+      noSession: "بدون جلسة",
+      synced: "محفوظ في السحابة",
+      pendingSync: "بانتظار الرفع",
+      empty: "لا توجد سجلات.",
     },
     publicOrder: {
       title: "اطلب الآن",

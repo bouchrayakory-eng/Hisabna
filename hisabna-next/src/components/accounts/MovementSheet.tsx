@@ -123,7 +123,7 @@ export function MovementSheet({ locale, t, customers, initialCustomerId, onClose
 
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center">
-      <div className="absolute inset-0 bg-ink/40" onClick={() => !busy && onClose()} aria-hidden />
+      <div className="absolute inset-0 bg-black/50" onClick={() => !busy && onClose()} aria-hidden />
       <div
         ref={dialogRef}
         role="dialog"

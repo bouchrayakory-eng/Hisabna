@@ -80,7 +80,7 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
               >
                 {k === "customers" ? t.payments.tabCustomers : t.payments.tabPayments}
                 {k === "payments" && pendingPayments > 0 && (
-                  <span className="rounded-full bg-amber px-1.5 text-[11px] font-bold leading-5 tabular-nums text-ink">{pendingPayments}</span>
+                  <span className="rounded-full bg-amber px-1.5 text-[11px] font-bold leading-5 tabular-nums text-on-amber">{pendingPayments}</span>
                 )}
               </button>
             );

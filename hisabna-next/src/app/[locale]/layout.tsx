@@ -5,8 +5,10 @@ import "../globals.css";
 import { AppShell } from "@/components/AppShell";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SyncGate } from "@/components/SyncGate";
+import { ThemeSync } from "@/components/ThemeSync";
 import { dirOf, isLocale, locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const dynamicParams = false;
 
@@ -48,7 +50,11 @@ export default async function LocaleLayout({
   const dict = getDictionary(locale);
 
   return (
-    <html lang={locale} dir={dirOf(locale)}>
+    // suppressHydrationWarning: el script inline fija data-theme antes de hidratar.
+    <html lang={locale} dir={dirOf(locale)} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <SyncGate>
           <AppShell locale={locale} dict={dict}>
@@ -56,6 +62,7 @@ export default async function LocaleLayout({
           </AppShell>
         </SyncGate>
         <ServiceWorkerRegister />
+        <ThemeSync />
       </body>
     </html>
   );

@@ -33,7 +33,7 @@ export function Sheet({ title, closeLabel, onClose, busy = false, children }: Pr
 
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center">
-      <div className="absolute inset-0 bg-ink/40" onClick={() => !busy && onClose()} aria-hidden />
+      <div className="absolute inset-0 bg-black/50" onClick={() => !busy && onClose()} aria-hidden />
       <div
         ref={ref}
         role="dialog"

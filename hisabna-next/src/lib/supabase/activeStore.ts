@@ -48,6 +48,12 @@ export async function resolveActiveStore(userId: string, cache: StoreCache, list
   return r.kind === "found" ? r.storeId : null;
 }
 
+/** Tienda activa en caché para ESTE usuario (lectura síncrona, sin red). */
+export function getCachedStoreId(cache: StoreCache, userId: string): string | null {
+  const cached = readCache(cache);
+  return cached?.userId === userId ? cached.storeId : null;
+}
+
 /** ¿Hay tienda activa en caché? Lectura síncrona para anticipar el botón "Sincronizar" sin parpadeo. */
 export function hasCachedStore(cache: StoreCache): boolean {
   return readCache(cache) !== null;

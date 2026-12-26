@@ -15,6 +15,7 @@ import {
   resolveActiveStoreDetailed,
   setKeepLocal,
 } from "@/lib/supabase/activeStore";
+import { flushAuditRemote } from "@/lib/supabase/auditSync";
 import { getSupabase } from "@/lib/supabase/client";
 import { ensureStore } from "@/lib/supabase/ensureStore";
 import { SyncProvider, type AuthState, type StoreIssue } from "./sync-context";
@@ -118,6 +119,16 @@ export function SyncGate({ children }: { children: ReactNode }) {
       sub.subscription.unsubscribe();
     };
   }, [nonce]);
+
+  // Registros de auditoría hechos offline (o sin tienda resuelta): se suben al haber sesión+tienda y al recuperar red.
+  const auditKey = gate.key;
+  useEffect(() => {
+    if (!auditKey) return;
+    void flushAuditRemote();
+    const onOnline = () => void flushAuditRemote();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [auditKey]);
 
   const { userId, storeId } = gate;
   const keepLocal = useCallback(() => {

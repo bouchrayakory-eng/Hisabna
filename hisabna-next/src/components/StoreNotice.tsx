@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useConfirm } from "@/components/ui/ConfirmSheet";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { useSync } from "./sync-context";
 
@@ -13,7 +14,7 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
   const { storeIssue, pending, keepLocal, discardLocal, retryStore, createStore } = useSync();
   const [creating, setCreating] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const { ask, dialog } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const t = dict.storeNotice;
@@ -65,7 +66,17 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
     );
   }
 
-  const confirm = async () => {
+  // Desvincular = borrar TODOS los datos locales: confirmación de alto impacto (hay que marcar la casilla).
+  const discard = async () => {
+    const ok = await ask({
+      title: t.discardTitle,
+      body: t.discardWarning.replace("{count}", String(pending)),
+      confirmLabel: t.confirmDiscard,
+      cancelLabel: t.cancel,
+      tone: "danger",
+      ackLabel: t.discardAck,
+    });
+    if (!ok) return;
     setBusy(true);
     setFailed(false);
     try {
@@ -74,7 +85,6 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
       setFailed(true);
     } finally {
       setBusy(false);
-      setConfirming(false);
     }
   };
 
@@ -82,29 +92,15 @@ export function StoreNotice({ dict }: { dict: Dictionary }) {
     <section role="alert" className="border-b border-s-4 border-b-line border-s-amber bg-debt-soft/40 px-4 py-3 text-sm">
       <p className="font-semibold">{t.conflictTitle}</p>
       <p className="mt-1 text-ink-muted">{t.conflictBody}</p>
-      {confirming ? (
-        <div className="mt-3 rounded-md border border-line p-3">
-          <p className="font-semibold">{t.discardTitle}</p>
-          <p className="mt-1 text-ink-muted">{t.discardWarning.replace("{count}", String(pending))}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" onClick={confirm} disabled={busy} className={btn}>
-              {busy ? t.discarding : t.confirmDiscard}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={btn}>
-              {t.cancel}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-col gap-2">
-          <button type="button" onClick={keepLocal} className={btn}>
-            {t.keepLocal}
-          </button>
-          <button type="button" onClick={() => setConfirming(true)} className={btn}>
-            {t.discard}
-          </button>
-        </div>
-      )}
+      <div className="mt-3 flex flex-col gap-2">
+        <button type="button" onClick={keepLocal} disabled={busy} className={btn}>
+          {t.keepLocal}
+        </button>
+        <button type="button" onClick={() => void discard()} disabled={busy} className={btn}>
+          {busy ? t.discarding : t.discard}
+        </button>
+      </div>
+      {dialog}
       {failed ? <p className="mt-2 text-ink-muted">{t.discardFailed}</p> : null}
     </section>
   );

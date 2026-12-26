@@ -7,6 +7,9 @@ export const PAY_METHODS: readonly PayMethod[] = ["bankily", "masrvi", "sedad", 
 export type EntryKind = "debt" | "payment";
 /** Antifraude: solo los pagos `verified` descuentan saldo. Ausente (datos antiguos) equivale a `verified`. */
 export type PaymentStatus = "pending_verification" | "verified" | "rejected";
+/** Motivo breve (código cerrado, traducible) con el que se rechazó un abono. */
+export type RejectReason = "not_received" | "wrong_amount" | "wrong_ref" | "other";
+export const REJECT_REASONS: readonly RejectReason[] = ["not_received", "wrong_amount", "wrong_ref", "other"];
 export const PAYMENT_STATUSES: readonly PaymentStatus[] = ["pending_verification", "verified", "rejected"];
 
 /** Cliente local con saldo derivado del ledger (>0 = el cliente debe). */
@@ -45,6 +48,8 @@ export type LocalLedgerEntry = {
   verifiedAt?: number;
   /** Id del usuario con sesión que confirmó/rechazó, si había sesión. */
   verifiedBy?: string;
+  /** Solo abonos rechazados: motivo elegido. Local + auditoría (el servidor no lo recibe). */
+  rejectReason?: RejectReason;
   /** Motivo por el que el servidor no aceptó el asiento (p. ej. duplicate_payment_ref). */
   syncError?: string | undefined;
 };
@@ -82,11 +87,38 @@ export type LocalOrder = {
   createdAt: number;
   /** Id del pedido en el mensaje importado: evita registrar dos veces el mismo mensaje. */
   sourceId?: string;
+  /** Importado con HSB1 y algún precio del mensaje difería del catálogo (se aplicó el del catálogo). Solo local. */
+  priceAdjusted?: boolean;
   /** Id asignado por el servidor tras confirmar el upsert por client_order_id. */
   serverId?: string;
 };
 
 export type SettingRow = { key: string; value: string };
+
+export type AuditEntityType = "product" | "customer" | "order" | "payment";
+export const AUDIT_ENTITY_TYPES: readonly AuditEntityType[] = ["product", "customer", "order", "payment"];
+export type AuditAction = "soft_delete" | "delete";
+/** Datos clave y legibles del registro afectado (sin anidar: se muestran tal cual en la vista). */
+export type AuditSummary = Record<string, string | number | boolean | null>;
+
+/**
+ * Registro de auditoría de borrados/archivados. Vive en local (alimenta la vista de historial) y hace
+ * de cola de respaldo: `pending` hasta que se sube a Supabase (tabla audit_log, ver supabase/audit_log.sql).
+ */
+export type LocalAuditEntry = {
+  /** Se genera en el cliente y es la clave de idempotencia al subirlo. */
+  id: string;
+  /** Tienda dueña de los datos locales (SYNC_OWNER_KEY) en el momento del borrado, si ya se conocía. */
+  storeId?: string;
+  /** Usuario con sesión que ejecutó la acción; ausente si se actuó sin sesión. */
+  actorUserId?: string;
+  entityType: AuditEntityType;
+  entityId: string;
+  action: AuditAction;
+  summary: AuditSummary;
+  createdAt: number;
+  syncStatus: "pending" | "synced";
+};
 
 export type LedgerPayload = {
   client_tx_id: string;
@@ -177,6 +209,7 @@ export class OfflineDB extends Dexie {
   products!: EntityTable<LocalProduct, "id">;
   orders!: EntityTable<LocalOrder, "id">;
   settings!: EntityTable<SettingRow, "key">;
+  audit_log!: EntityTable<LocalAuditEntry, "id">;
 
   constructor(name = "hisabna-next-offline") {
     super(name);
@@ -236,6 +269,10 @@ export class OfflineDB extends Dexie {
             else delete e.referenceCode;
           });
       });
+    // v6: registro de auditoría de borrados/archivados (tabla nueva, no toca datos existentes).
+    this.version(6).stores({
+      audit_log: "id, entityType, createdAt, syncStatus",
+    });
   }
 }
 

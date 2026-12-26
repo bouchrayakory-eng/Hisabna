@@ -1,4 +1,5 @@
 import { normalizePaymentRef } from "../paymentRef";
+import { recordAuditSafe } from "./audit";
 import { enqueueCustomer, paymentUpdateQueueItem } from "./syncQueue";
 import {
   entryStatus,
@@ -9,6 +10,8 @@ import {
   type OfflineDB,
   type PayMethod,
   type PaymentStatus,
+  REJECT_REASONS,
+  type RejectReason,
 } from "./db";
 
 export type RecordLedgerInput = {
@@ -159,7 +162,7 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<{ ent
   );
 }
 
-export type PaymentActionOptions = { userId?: string | undefined };
+export type PaymentActionOptions = { userId?: string | undefined; /** Solo al rechazar. */ reason?: RejectReason | undefined };
 
 /**
  * "Confirmar pago" / "Rechazar": solo desde pending_verification. Primero local (estado + saldo + cola),
@@ -172,19 +175,44 @@ export async function setPaymentStatus(
   db: OfflineDB = getDb(),
   now: () => number = Date.now,
 ): Promise<{ entry: LocalLedgerEntry; balance: number }> {
-  return db.transaction("rw", db.customers, db.ledger_entries, db.sync_queue, async () => {
+  const reason = next === "rejected" && opts.reason && REJECT_REASONS.includes(opts.reason) ? opts.reason : undefined;
+  const result = await db.transaction("rw", db.customers, db.ledger_entries, db.sync_queue, async () => {
     const current = await db.ledger_entries.get(entryId);
     if (!current || current.kind !== "payment") throw new RecordLedgerError("entry_not_found");
     if (entryStatus(current) !== "pending_verification") throw new RecordLedgerError("invalid_transition");
 
     const ts = now();
-    const changes = { status: next, verifiedAt: ts, ...(opts.userId ? { verifiedBy: opts.userId } : {}) };
+    const changes = { status: next, verifiedAt: ts, ...(opts.userId ? { verifiedBy: opts.userId } : {}), ...(reason ? { rejectReason: reason } : {}) };
     await db.ledger_entries.update(entryId, changes);
     const entry: LocalLedgerEntry = { ...current, ...changes };
     const balance = await recomputeBalance(db, entry.customerId, ts);
     await db.sync_queue.add(paymentUpdateQueueItem(entry, ts));
-    return { entry, balance };
+    return { entry, balance, ts };
   });
+  // Rechazar descarta el pago (baja lógica: la fila se conserva con status=rejected): queda en la auditoría.
+  // Fuera de la transacción y sin lanzar: un fallo del registro no puede deshacer ni romper el rechazo.
+  if (next === "rejected") {
+    const customer = await db.customers.get(result.entry.customerId).catch(() => undefined);
+    await recordAuditSafe(
+      {
+        entityType: "payment",
+        entityId: result.entry.id,
+        action: "soft_delete",
+        actorUserId: opts.userId,
+        summary: {
+          customer: customer?.name ?? null,
+          amount: result.entry.amount,
+          method: result.entry.method ?? null,
+          payment_ref: result.entry.referenceCode ?? null,
+          outcome: "rejected",
+          reason: reason ?? null,
+        },
+      },
+      db,
+      () => result.ts,
+    );
+  }
+  return { entry: result.entry, balance: result.balance };
 }
 
 /**

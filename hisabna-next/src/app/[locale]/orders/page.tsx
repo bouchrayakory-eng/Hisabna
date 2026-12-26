@@ -7,5 +7,5 @@ export default async function OrdersPage({ params }: { params: Promise<{ locale:
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const dict = getDictionary(locale);
-  return <OrdersView locale={locale} t={dict.pages.orders} methods={dict.pages.accounts.methods} />;
+  return <OrdersView locale={locale} t={dict.pages.orders} accounts={dict.pages.accounts} />;
 }
