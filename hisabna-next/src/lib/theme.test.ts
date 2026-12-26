@@ -25,6 +25,7 @@ describe("preferencia de tema", () => {
 describe("script inline anti-parpadeo", () => {
   const run = (stored: string | null, systemDark: boolean, storageThrows = false) => {
     const attrs: Record<string, string> = {};
+    const meta = { content: "#0f5c4c", setAttribute(k: string, v: string) { if (k === "content") meta.content = v; } };
     const g = globalThis as Record<string, unknown>;
     const prev = { localStorage: g.localStorage, matchMedia: g.matchMedia, document: g.document };
     g.localStorage = {
@@ -34,20 +35,20 @@ describe("script inline anti-parpadeo", () => {
       },
     };
     g.matchMedia = () => ({ matches: systemDark });
-    g.document = { documentElement: { setAttribute: (k: string, v: string) => void (attrs[k] = v) } };
+    g.document = { documentElement: { setAttribute: (k: string, v: string) => void (attrs[k] = v) }, querySelector: () => meta };
     try {
       new Function(THEME_INIT_SCRIPT)();
     } finally {
       Object.assign(g, prev);
     }
-    return attrs["data-theme"];
+    return attrs["data-theme"] + "|" + meta.content;
   };
 
   it("aplica data-theme según lo guardado y el sistema", () => {
-    expect(run("dark", false)).toBe("dark");
-    expect(run("light", true)).toBe("light");
-    expect(run(null, true)).toBe("dark");
-    expect(run(null, false)).toBe("light");
+    expect(run("dark", false)).toBe("dark|#0f1412");
+    expect(run("light", true)).toBe("light|#0f5c4c");
+    expect(run(null, true)).toBe("dark|#0f1412");
+    expect(run(null, false)).toBe("light|#0f5c4c");
   });
 
   it("no lanza si localStorage está bloqueado (queda el tema por defecto, claro)", () => {

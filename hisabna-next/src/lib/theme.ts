@@ -14,7 +14,7 @@ export const resolveTheme = (pref: ThemePref, systemDark: boolean): ResolvedThem
  * Script inline (se ejecuta antes del primer pintado: sin parpadeo y sin red). Duplica a propósito la lógica de
  * parsePref/resolveTheme porque no puede importar módulos. Si localStorage falla, queda el tema claro.
  */
-export const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem(${JSON.stringify(THEME_KEY)});var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light")}catch(e){}})()`;
+export const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem(${JSON.stringify(THEME_KEY)});var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?${JSON.stringify(THEME_COLORS.dark)}:${JSON.stringify(THEME_COLORS.light)})}catch(e){}})()`;
 
 export function readPref(): ThemePref {
   try {
@@ -30,7 +30,9 @@ const systemDark = () => typeof matchMedia === "function" && matchMedia("(prefer
 export function applyTheme(pref: ThemePref): ResolvedTheme {
   const resolved = resolveTheme(pref, systemDark());
   document.documentElement.setAttribute("data-theme", resolved);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[resolved]);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  // Solo si cambia: ThemeSync observa <head> y reaplica, y escribir el mismo valor dispararía otra mutación.
+  if (meta && meta.getAttribute("content") !== THEME_COLORS[resolved]) meta.setAttribute("content", THEME_COLORS[resolved]);
   return resolved;
 }
 

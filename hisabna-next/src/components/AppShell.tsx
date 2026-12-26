@@ -120,7 +120,7 @@ export function AppShell({
 
       <nav
         aria-label={dict.nav.label}
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bone"
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <ul className="mx-auto flex max-w-xl" style={{ height: "var(--nav-height)" }}>
