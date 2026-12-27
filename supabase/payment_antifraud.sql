@@ -1,5 +1,6 @@
 -- =====================================================================
 -- Hisabna - antifraude de pagos digitales (complementa schema.sql y sync_customers_orders.sql)
+-- ESTADO: EJECUTADO el 2026-12-27 en Supabase > SQL Editor (por el propietario).
 --
 --  1. Estado del pago: status ('pending_verification' | 'verified' | 'rejected'), verified_at, verified_by.
 --  2. Número de recibo único por tienda: índice único PARCIAL sobre (store_id, reference_code).
