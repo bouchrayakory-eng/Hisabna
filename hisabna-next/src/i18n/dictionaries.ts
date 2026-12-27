@@ -303,7 +303,11 @@ export type AuditStrings = {
   empty: string;
 };
 
+export type CustomerSyncStrings = { pending: string; failed: string };
+
 export type AccountsStrings = {
+  /** Estado de sincronización junto al cliente (se le añade el error exacto si lo hay). */
+  customerSync: CustomerSyncStrings;
   newCustomer: NewCustomerStrings;
   payments: PaymentsStrings;
   receipt: ReceiptStrings;
@@ -348,7 +352,7 @@ export type AccountsStrings = {
 export type Dictionary = {
   appName: string;
   nav: { accounts: string; orders: string; catalog: string; label: string };
-  status: { online: string; offline: string; syncing: string; pending: Plural; conflicts: Plural; syncNow: string; install: string };
+  status: { online: string; offline: string; syncing: string; pending: Plural; conflicts: Plural; syncNow: string; install: string; pullError: string };
   language: { label: string };
   storeNotice: StoreNoticeStrings;
   auth: {
@@ -389,6 +393,7 @@ const es: Dictionary = {
     conflicts: { one: "{count} por revisar", other: "{count} por revisar" },
     syncNow: "Sincronizar",
     install: "Instalar",
+    pullError: "No se pudieron descargar los datos de la tienda: {error}",
   },
   language: { label: "Idioma" },
   storeNotice: {
@@ -433,6 +438,7 @@ const es: Dictionary = {
   },
   pages: {
     accounts: {
+      customerSync: { pending: "Pendiente de sincronizar", failed: "Error de sincronización" },
       newCustomer: {
         open: "Nuevo cliente",
         title: "Nuevo cliente",
@@ -707,6 +713,7 @@ const fr: Dictionary = {
     conflicts: { one: "{count} à vérifier", other: "{count} à vérifier" },
     syncNow: "Synchroniser",
     install: "Installer",
+    pullError: "Impossible de télécharger les données de la boutique : {error}",
   },
   language: { label: "Langue" },
   storeNotice: {
@@ -751,6 +758,7 @@ const fr: Dictionary = {
   },
   pages: {
     accounts: {
+      customerSync: { pending: "En attente de synchronisation", failed: "Erreur de synchronisation" },
       newCustomer: {
         open: "Nouveau client",
         title: "Nouveau client",
@@ -1038,6 +1046,7 @@ const ar: Dictionary = {
     },
     syncNow: "مزامنة",
     install: "تثبيت",
+    pullError: "تعذّر تنزيل بيانات المتجر: {error}",
   },
   language: { label: "اللغة" },
   storeNotice: {
@@ -1081,6 +1090,7 @@ const ar: Dictionary = {
   },
   pages: {
     accounts: {
+      customerSync: { pending: "بانتظار المزامنة", failed: "خطأ في المزامنة" },
       newCustomer: {
         open: "زبون جديد",
         title: "زبون جديد",

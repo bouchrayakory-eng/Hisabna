@@ -43,6 +43,31 @@ export async function resolveActiveStoreDetailed(userId: string, cache: StoreCac
   }
 }
 
+export type Revalidation = "same" | "changed" | "unknown";
+
+/**
+ * La caché de tienda activa permite arrancar offline, pero puede quedar obsoleta (tienda borrada, o una más antigua
+ * que apareció después): cada dispositivo acabaría sincronizando contra una tienda distinta y "faltarían" datos.
+ * Con red, se contrasta con el servidor usando la MISMA regla en todos los dispositivos (la tienda más antigua).
+ * - "same": la caché es correcta. - "unknown": sin red/permisos o sin caché de este usuario: no se toca nada.
+ * - "changed": la caché se corrigió (o se borró si ya no hay tiendas): hay que volver a resolver la tienda.
+ */
+export async function revalidateActiveStore(userId: string, cache: StoreCache, listStores: ListStores): Promise<Revalidation> {
+  const cached = readCache(cache);
+  if (cached?.userId !== userId) return "unknown";
+  let ids: string[];
+  try {
+    ids = await listStores(userId);
+  } catch {
+    return "unknown";
+  }
+  const [first] = ids;
+  if (first === cached.storeId) return "same";
+  if (first) cache.setItem(ACTIVE_STORE_KEY, JSON.stringify({ userId, storeId: first } satisfies Cached));
+  else cache.removeItem(ACTIVE_STORE_KEY); // el servidor respondió y ya no hay ninguna tienda
+  return "changed";
+}
+
 export async function resolveActiveStore(userId: string, cache: StoreCache, listStores: ListStores): Promise<string | null> {
   const r = await resolveActiveStoreDetailed(userId, cache, listStores);
   return r.kind === "found" ? r.storeId : null;

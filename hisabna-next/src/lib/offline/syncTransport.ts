@@ -40,6 +40,9 @@ function withTimeout<T>(p: PromiseLike<T>, ms: number): Promise<T> {
 type RawResult = { client_tx_id?: unknown; status?: unknown; reason?: unknown; server_id?: unknown };
 
 export function createSupabaseTransport(client: RpcClient, storeId: string, timeoutMs = 20_000): SyncTransport {
+  // Toda subida lleva p_store_id (los RPC lo usan como store_id de cada fila y comprueban que eres su dueño).
+  // Un id vacío haría fallar TODO en el servidor: mejor fallar aquí, con un motivo claro.
+  if (!storeId) throw new Error("missing_store_id");
   const call = async (fn: string, argName: string, batch: unknown[]): Promise<ItemResult[]> => {
     const { data, error } = await withTimeout(client.rpc(fn, { p_store_id: storeId, [argName]: batch }), timeoutMs);
     if (error && isUniqueViolation(error)) {
@@ -55,7 +58,9 @@ export function createSupabaseTransport(client: RpcClient, storeId: string, time
       const reason = isPaymentRefConflict(error) ? DUPLICATE_PAYMENT_REF : UNIQUE_VIOLATION_OTHER;
       return typeof id === "string" ? [{ clientTxId: id, status: "rejected", reason, serverId: null }] : [];
     }
-    if (error) throw new Error(error.message); // 5xx / RLS / red: transitorio para el motor
+    // 5xx / RLS / red: transitorio para el motor. El mensaje conserva el código y los detalles exactos del servidor
+    // (p. ej. "store not found or access denied [42501]"): es lo que se muestra junto al registro pendiente.
+    if (error) throw new Error(`${error.message}${error.code ? ` [${error.code}]` : ""}${error.details ? ` — ${error.details}` : ""}`);
     const results = (data as { results?: unknown } | null)?.results;
     if (!Array.isArray(results)) throw new Error("invalid_sync_response");
     return (results as RawResult[]).map((r) => {

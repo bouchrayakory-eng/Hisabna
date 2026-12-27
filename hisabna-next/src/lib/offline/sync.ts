@@ -9,6 +9,7 @@ import {
   type SyncQueueItem,
 } from "./db";
 import { recomputeBalance } from "./ledger";
+import { mergeRemote, PULL_AT_KEY, PULL_ERROR_KEY, type RemoteData } from "./pull";
 
 /** Motivo de rechazo del servidor cuando el número de recibo ya existe en la tienda (índice único parcial). */
 export const DUPLICATE_PAYMENT_REF = "duplicate_payment_ref";
@@ -32,6 +33,11 @@ export interface SyncTransport {
   ledger(batch: LedgerPayload[]): Promise<ItemResult[]>;
   /** Confirmar / rechazar / corregir referencia de abonos ya enviados. */
   paymentUpdates(batch: PaymentUpdatePayload[]): Promise<ItemResult[]>;
+  /**
+   * Descarga lo que hay en el servidor para la tienda activa (clientes, pedidos, asientos). Es lo que hace que
+   * lo creado en OTRO dispositivo aparezca aquí. Opcional: sin ella la sincronización es solo de subida.
+   */
+  pull?(): Promise<RemoteData>;
 }
 
 export type EntityReport = { synced: number; retry: number; conflict: number; blocked: number };
@@ -64,6 +70,8 @@ export type SyncEngineOptions = {
   maxDelayMs?: number;
   /** Los sincronizados se purgan pasado este tiempo. */
   keepSyncedMs?: number;
+  /** Cada cuánto se sincroniza mientras la app está visible y con red (descarga de lo hecho en otros dispositivos). */
+  pollMs?: number;
 };
 
 export type SyncEngine = {
@@ -85,6 +93,7 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
   const baseDelay = opts.baseDelayMs ?? 2_000;
   const maxDelay = opts.maxDelayMs ?? 5 * 60_000;
   const keepSyncedMs = opts.keepSyncedMs ?? 7 * 24 * 3_600_000;
+  const pollMs = opts.pollMs ?? 60_000;
   const db = () => opts.db ?? getDb();
   const listeners = new Set<(running: boolean) => void>();
   let inflight: Promise<SyncReport> | null = null;
@@ -263,6 +272,26 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
     return rep;
   }
 
+  // ---- descarga -----------------------------------------------------------
+
+  /**
+   * Tras subir lo propio, baja lo del servidor. Un fallo NUNCA es silencioso: el mensaje exacto queda en
+   * `settings.syncPullError` (la barra de estado lo muestra) hasta la siguiente descarga correcta. No afecta a la cola.
+   */
+  async function pullRemote(): Promise<void> {
+    const pull = opts.transport.pull;
+    if (!pull) return;
+    const d = db();
+    try {
+      const data = await pull.call(opts.transport);
+      if ((await mergeRemote(d, data, now)).skipped) throw new Error("store_mismatch: los datos locales pertenecen a otra tienda");
+      await d.settings.put({ key: PULL_AT_KEY, value: String(now()) });
+      await d.settings.delete(PULL_ERROR_KEY);
+    } catch (e) {
+      await d.settings.put({ key: PULL_ERROR_KEY, value: errorMessage(e) }).catch(() => {});
+    }
+  }
+
   // ---- ejecución ----------------------------------------------------------
 
   async function run(): Promise<SyncReport> {
@@ -276,6 +305,7 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
       .equals("synced")
       .filter((i) => i.createdAt < now() - keepSyncedMs)
       .delete();
+    await pullRemote(); // después de subir: así lo propio ya tiene serverId y no se duplica al enlazar
     return report;
   }
 
@@ -321,10 +351,13 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
 
     window.addEventListener("online", trigger);
     document.addEventListener("visibilitychange", onVisible);
+    // Sondeo: un ordenador que se queda abierto también ve lo que se crea en el móvil.
+    const poll = pollMs > 0 ? setInterval(() => document.visibilityState === "visible" && trigger(), pollMs) : undefined;
     trigger();
     return () => {
       stopped = true;
       clearTimeout(timer);
+      clearInterval(poll);
       window.removeEventListener("online", trigger);
       document.removeEventListener("visibilitychange", onVisible);
     };

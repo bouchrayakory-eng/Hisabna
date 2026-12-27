@@ -10,6 +10,7 @@ import { InstallButton } from "./InstallButton";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SignOutButton } from "./SignOutButton";
 import { StoreNotice } from "./StoreNotice";
+import { usePullError } from "@/lib/offline/settings";
 import { useSync } from "./sync-context";
 
 const icons = {
@@ -23,6 +24,7 @@ const destinations = ["accounts", "orders", "catalog"] as const;
 function SyncStatus({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   const { auth, online, pending, conflicts, syncing, canSync, syncNow, storeIssue, expectSync } = useSync();
   const s = dict.status;
+  const pullError = usePullError();
   const pendingText = pending > 0 ? formatPlural(locale, s.pending, pending) : null;
 
   let text: string;
@@ -49,6 +51,7 @@ function SyncStatus({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   const reserveSync = !canSync && auth === "unknown" && expectSync && online;
 
   return (
+    <>
     <div className="safe-x flex items-center justify-between gap-2 text-[11px] text-ink-muted" style={{ height: "var(--status-height)" }}>
       <div role="status" aria-live="polite" className="flex min-w-0 items-center gap-1.5">
         <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
@@ -74,6 +77,16 @@ function SyncStatus({ locale, dict }: { locale: Locale; dict: Dictionary }) {
         </Link>
       ) : null}
     </div>
+    {/* Nunca en silencio: si la descarga falla se ve el error exacto del servidor hasta que una descarga salga bien. */}
+    {pullError && (
+      <p role="alert" className="safe-x border-t border-line bg-debt-soft/40 py-1.5 text-[11px] text-ink">
+        {s.pullError.replace("{error}", "")}
+        <bdi dir="ltr" className="break-words font-mono">
+          {pullError}
+        </bdi>
+      </p>
+    )}
+    </>
   );
 }
 

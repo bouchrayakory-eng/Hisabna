@@ -24,6 +24,22 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
   const [tab, setTab] = useState<"customers" | "payments">("customers");
   const [pendingPayments, setPendingPayments] = useState(0);
+  // Clientes cuyo alta aún no está en el servidor: "pendiente" (en cola/reintentando) o "error" (el servidor lo rechazó).
+  const [customerSync, setCustomerSync] = useState<Record<string, { failed: boolean; error: string | null }>>({});
+  useEffect(
+    () =>
+      watch(
+        async () => {
+          const items = await getDb()
+            .sync_queue.where("[entity+status]")
+            .anyOf([["customer", "pending"], ["customer", "syncing"], ["customer", "conflict"]])
+            .toArray();
+          return Object.fromEntries(items.map((i) => [i.entityId, { failed: i.status === "conflict", error: i.lastError }]));
+        },
+        setCustomerSync,
+      ),
+    [],
+  );
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") void seedDemoCustomers();
@@ -124,6 +140,19 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
                       <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
                         +{c.phone}
                       </span>
+                    </span>
+                  )}
+                  {customerSync[c.id] && (
+                    <span className={`mt-0.5 block text-xs leading-tight ${customerSync[c.id]!.failed ? "text-debt" : "text-status-pending"}`}>
+                      {customerSync[c.id]!.failed ? t.customerSync.failed : t.customerSync.pending}
+                      {customerSync[c.id]!.error && (
+                        <>
+                          {": "}
+                          <bdi dir="ltr" className="break-words font-mono">
+                            {customerSync[c.id]!.error}
+                          </bdi>
+                        </>
+                      )}
                     </span>
                   )}
                 </span>

@@ -6,6 +6,7 @@ import { getDb } from "@/lib/offline/db";
 import { setSetting } from "@/lib/offline/settings";
 import type { SyncTransport } from "@/lib/offline/sync";
 import { createSupabaseTransport } from "@/lib/offline/syncTransport";
+import { createSupabasePuller } from "@/lib/supabase/pull";
 import {
   claimSyncOwner,
   clearActiveStore,
@@ -13,6 +14,7 @@ import {
   hasCachedStore,
   isKeepLocal,
   resolveActiveStoreDetailed,
+  revalidateActiveStore,
   setKeepLocal,
 } from "@/lib/supabase/activeStore";
 import { flushAuditRemote } from "@/lib/supabase/auditSync";
@@ -62,11 +64,12 @@ export function SyncGate({ children }: { children: ReactNode }) {
         return;
       }
       const userId = session.user.id;
-      const res = await resolveActiveStoreDetailed(userId, localStorage, async (uid) => {
+      const listStores = async (uid: string) => {
         const { data, error } = await sb.from("stores").select("id").eq("owner_id", uid).order("created_at").limit(1);
         if (error) throw new Error(error.message);
         return data.map((r) => r.id as string);
-      });
+      };
+      const res = await resolveActiveStoreDetailed(userId, localStorage, listStores);
       if (cancelled) return;
       if (res.kind === "none") {
         // Sesión válida pero sin fila en stores: informar en vez de quedarse en silencio.
@@ -79,6 +82,13 @@ export function SyncGate({ children }: { children: ReactNode }) {
         return;
       }
       const { storeId } = res;
+      // La caché permite arrancar offline, pero no es la verdad: con red se contrasta con el servidor en segundo plano.
+      // Si estaba obsoleta se corrige y se vuelve a resolver (nunca se sincroniza contra una tienda equivocada).
+      if (navigator.onLine) {
+        void revalidateActiveStore(userId, localStorage, listStores).then((r) => {
+          if (r === "changed" && !cancelled) setNonce((n) => n + 1);
+        });
+      }
       if (!(await claimSyncOwner(getDb(), storeId))) {
         if (cancelled) return;
         setExpectSync(false);
@@ -103,7 +113,7 @@ export function SyncGate({ children }: { children: ReactNode }) {
         });
       const key = `${userId}:${storeId}`;
       // Misma sesión/tienda (p. ej. TOKEN_REFRESHED): conservar el transporte para no reiniciar el motor.
-      setGate((prev) => (prev.key === key ? prev : { auth: "signed_in", key, userId, storeId, transport: createSupabaseTransport(sb, storeId) }));
+      setGate((prev) => (prev.key === key ? prev : { auth: "signed_in", key, userId, storeId, transport: { ...createSupabaseTransport(sb, storeId), pull: createSupabasePuller(sb, storeId) } }));
     };
 
     sb.auth

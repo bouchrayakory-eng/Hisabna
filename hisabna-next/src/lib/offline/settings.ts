@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getDb, watch } from "./db";
+import { PULL_ERROR_KEY } from "./pull";
 
 export type ShopSettings = { shopName: string; shopPhone: string; bankilyPhone: string; ready: boolean };
 
@@ -26,4 +27,11 @@ export function useShopSettings(): ShopSettings {
     [],
   );
   return s;
+}
+
+/** Último error de la descarga desde el servidor (null si la última salió bien). Reactivo. */
+export function usePullError(): string | null {
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => watch(() => getDb().settings.get(PULL_ERROR_KEY), (row) => setErr(row?.value ?? null)), []);
+  return err;
 }
