@@ -1,6 +1,6 @@
 -- =====================================================================
 -- HISABNA · Sincronización del catálogo (productos) entre dispositivos
--- ESTADO: SIN EJECUTAR. Ejecutar manualmente en Supabase > SQL Editor.
+-- ESTADO: EJECUTADO el 2026-12-27 en Supabase > SQL Editor (por el propietario).
 -- Idempotente: se puede volver a ejecutar sin efectos secundarios.
 -- Requiere schema.sql y sync_customers_orders.sql aplicados antes
 -- (usa public.is_store_owner, public.try_timestamptz y las RLS de public.products).
