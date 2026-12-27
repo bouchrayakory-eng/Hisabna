@@ -1,6 +1,6 @@
 import { getDb, type LocalCustomer, type LocalOrder, type OfflineDB, type OrderLine, type PayMethod, type Settlement } from "./db";
 import { appendLedgerEntry, RecordLedgerError } from "./ledger";
-import { enqueueCustomer, enqueueOrder } from "./syncQueue";
+import { enqueueCustomer, enqueueOrder, enqueueProductById } from "./syncQueue";
 import { normalizePhone } from "../money";
 
 export type OrderStatus = "pending" | "partial" | "paid";
@@ -75,7 +75,10 @@ export async function importOrder(
     const lines: OrderLine[] = [];
     for (const l of input.lines) {
       const p = await db.products.get(l.productId);
-      if (p && p.stock !== null) await db.products.update(p.id, { stock: Math.max(0, p.stock - l.qty), updatedAt: ts });
+      if (p && p.stock !== null) {
+        await db.products.update(p.id, { stock: Math.max(0, p.stock - l.qty), updatedAt: ts });
+        await enqueueProductById(db, p.id, ts); // el descuento de stock también se sincroniza
+      }
       lines.push(p ? { productId: p.id, name: p.name, price: p.price, qty: l.qty } : l);
     }
     const order: LocalOrder = {
@@ -116,7 +119,10 @@ export async function createOrder(input: CreateOrderInput, db: OfflineDB = getDb
     for (const l of input.lines) {
       const p = await db.products.get(l.productId);
       if (!p || !p.active) throw new OrderError("empty");
-      if (p.stock !== null) await db.products.update(p.id, { stock: Math.max(0, p.stock - l.qty), updatedAt: ts });
+      if (p.stock !== null) {
+        await db.products.update(p.id, { stock: Math.max(0, p.stock - l.qty), updatedAt: ts });
+        await enqueueProductById(db, p.id, ts);
+      }
       lines.push({ productId: p.id, name: p.name, price: p.price, qty: l.qty });
     }
     const total = orderTotal(lines);

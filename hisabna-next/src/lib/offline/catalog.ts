@@ -1,4 +1,5 @@
 import { recordAuditSafe } from "./audit";
+import { enqueueProductById } from "./syncQueue";
 import { getDb, type LocalProduct, type OfflineDB } from "./db";
 
 export type ProductInput = {
@@ -20,31 +21,35 @@ export class ProductError extends Error {
   }
 }
 
-export async function saveProduct(input: ProductInput, now: number = Date.now()): Promise<LocalProduct> {
+export async function saveProduct(input: ProductInput, now: number = Date.now(), db: OfflineDB = getDb()): Promise<LocalProduct> {
   const name = input.name.trim().replace(/\s+/g, " ");
   if (name === "" || name.length > 80) throw new ProductError("invalid_name");
   if (!Number.isSafeInteger(input.price) || input.price <= 0) throw new ProductError("invalid_price");
   if (input.stock !== null && (!Number.isSafeInteger(input.stock) || input.stock < 0)) {
     throw new ProductError("invalid_stock");
   }
-  const db = getDb();
-  if (input.id !== undefined) {
-    const existing = await db.products.get(input.id);
-    if (!existing) throw new ProductError("not_found");
-    const next = { ...existing, name, price: input.price, stock: input.stock, updatedAt: now };
-    await db.products.put(next);
-    return next;
-  }
-  const product: LocalProduct = {
-    id: crypto.randomUUID(),
-    name,
-    price: input.price,
-    stock: input.stock,
-    active: true,
-    updatedAt: now,
-  };
-  await db.products.add(product);
-  return product;
+  // Producto + cola de sync en UNA transacción: o se guarda y se encola, o nada.
+  return db.transaction("rw", db.products, db.sync_queue, async () => {
+    if (input.id !== undefined) {
+      const existing = await db.products.get(input.id);
+      if (!existing) throw new ProductError("not_found");
+      const next = { ...existing, name, price: input.price, stock: input.stock, updatedAt: now };
+      await db.products.put(next);
+      await enqueueProductById(db, next.id, now);
+      return next;
+    }
+    const product: LocalProduct = {
+      id: crypto.randomUUID(),
+      name,
+      price: input.price,
+      stock: input.stock,
+      active: true,
+      updatedAt: now,
+    };
+    await db.products.add(product);
+    await enqueueProductById(db, product.id, now);
+    return product;
+  });
 }
 
 /**
@@ -58,7 +63,10 @@ export async function archiveProduct(
   opts: { actorUserId?: string | undefined } = {},
 ): Promise<void> {
   const product = await db.products.get(id);
-  await db.products.update(id, { active: false, updatedAt: now });
+  await db.transaction("rw", db.products, db.sync_queue, async () => {
+    await db.products.update(id, { active: false, updatedAt: now });
+    await enqueueProductById(db, id, now);
+  });
   if (!product) return;
   await recordAuditSafe(
     {
@@ -75,5 +83,8 @@ export async function archiveProduct(
 
 /** Deshace la baja lógica. Nada se borra físicamente, así que no hay datos que recuperar. */
 export async function restoreProduct(id: string, now: number = Date.now(), db: OfflineDB = getDb()): Promise<void> {
-  await db.products.update(id, { active: true, updatedAt: now });
+  await db.transaction("rw", db.products, db.sync_queue, async () => {
+    await db.products.update(id, { active: true, updatedAt: now });
+    await enqueueProductById(db, id, now);
+  });
 }

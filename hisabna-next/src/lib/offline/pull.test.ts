@@ -43,7 +43,7 @@ const led = (o: Partial<RemoteLedger> & { id: string; customer_id: string; clien
   verified_by: null,
   ...o,
 });
-const data = (d: Partial<RemoteData> = {}): RemoteData => ({ storeId: "S1", customers: [], orders: [], ledger: [], ...d });
+const data = (d: Partial<RemoteData> = {}): RemoteData => ({ storeId: "S1", products: [], customers: [], orders: [], ledger: [], ...d });
 const run = (d: RemoteData) => mergeRemote(db, d, () => T);
 
 describe("mergeRemote: clientes creados en otro dispositivo", () => {

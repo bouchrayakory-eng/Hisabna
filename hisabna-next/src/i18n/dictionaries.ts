@@ -85,6 +85,8 @@ export type CatalogStrings = {
   noResults: string;
   /** Usa {count}: cambios locales aún sin sincronizar. */
   queuePending: string;
+  /** Error exacto de sincronización de productos (se le añade el mensaje del servidor). */
+  syncError: string;
   title: string;
   hint: string;
   addTitle: string;
@@ -637,6 +639,7 @@ const es: Dictionary = {
       emptyArchived: "No hay productos archivados.",
       noResults: "Ningún producto coincide.",
       queuePending: "{count} cambios sin sincronizar",
+      syncError: "Error al sincronizar productos",
       remove: "Quitar",
       empty: "Aún no hay productos.",
       outOfStock: "Agotado",
@@ -957,6 +960,7 @@ const fr: Dictionary = {
       emptyArchived: "Aucun produit archivé.",
       noResults: "Aucun produit ne correspond.",
       queuePending: "{count} modifications non synchronisées",
+      syncError: "Erreur de synchronisation des produits",
       remove: "Retirer",
       empty: "Aucun produit pour l'instant.",
       outOfStock: "Épuisé",
@@ -1289,6 +1293,7 @@ const ar: Dictionary = {
       emptyArchived: "لا توجد منتجات مؤرشفة.",
       noResults: "لا يوجد منتج مطابق.",
       queuePending: "{count} تغييرات غير متزامنة",
+      syncError: "خطأ في مزامنة المنتجات",
       remove: "حذف",
       empty: "لا توجد منتجات بعد.",
       outOfStock: "نفد",

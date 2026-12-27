@@ -1,6 +1,6 @@
 import Dexie, { liveQuery, type EntityTable } from "dexie";
 import { normalizePaymentRef } from "../paymentRef";
-import { customerQueueItem, orderQueueItem } from "./syncQueue";
+import { customerQueueItem, orderQueueItem, productQueueItem } from "./syncQueue";
 
 export type PayMethod = "bankily" | "masrvi" | "sedad" | "cash";
 export const PAY_METHODS: readonly PayMethod[] = ["bankily", "masrvi", "sedad", "cash"];
@@ -66,6 +66,8 @@ export type LocalProduct = {
   stock: number | null;
   active: boolean;
   updatedAt: number;
+  /** Id asignado por el servidor tras confirmar el upsert por client_product_id. */
+  serverId?: string;
 };
 
 export type OrderLine = { productId: string; name: string; price: number; qty: number };
@@ -178,7 +180,22 @@ export type OrderPayload = {
   closed_at: string | null;
 };
 
-export type SyncEntity = "customer" | "order" | "ledger" | "ledger_status";
+/**
+ * Instantánea completa del producto (no un delta): reenviarla es idempotente y el servidor aplica
+ * "gana el último cambio" comparando `updated_at` (reloj del dispositivo que editó).
+ */
+export type ProductPayload = {
+  client_tx_id: string;
+  client_product_id: string;
+  name: string;
+  price_mru: number;
+  /** null = sin control de stock. */
+  stock_qty: number | null;
+  is_active: boolean;
+  updated_at: string;
+};
+
+export type SyncEntity = "product" | "customer" | "order" | "ledger" | "ledger_status";
 export type SyncStatus = "pending" | "syncing" | "synced" | "conflict";
 
 type SyncQueueBase = {
@@ -197,6 +214,7 @@ type SyncQueueBase = {
 };
 
 export type SyncQueueItem =
+  | (SyncQueueBase & { entity: "product"; payload: ProductPayload })
   | (SyncQueueBase & { entity: "customer"; payload: CustomerPayload })
   | (SyncQueueBase & { entity: "order"; payload: OrderPayload })
   | (SyncQueueBase & { entity: "ledger"; payload: LedgerPayload })
@@ -273,6 +291,14 @@ export class OfflineDB extends Dexie {
     this.version(6).stores({
       audit_log: "id, entityType, createdAt, syncStatus",
     });
+    // v7: los productos se sincronizan. Los que ya existían solo en este dispositivo se encolan una vez para subirlos.
+    this.version(7)
+      .stores({})
+      .upgrade(async (tx) => {
+        const ts = Date.now();
+        const products = (await tx.table("products").toArray()) as LocalProduct[];
+        if (products.length > 0) await tx.table("sync_queue").bulkAdd(products.map((p) => productQueueItem(p, ts)));
+      });
   }
 }
 

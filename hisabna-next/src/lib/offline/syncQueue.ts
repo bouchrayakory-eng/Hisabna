@@ -1,6 +1,52 @@
-import type { LocalCustomer, LocalLedgerEntry, LocalOrder, OfflineDB, SyncQueueItem } from "./db";
+import type { LocalCustomer, LocalLedgerEntry, LocalOrder, LocalProduct, OfflineDB, ProductPayload, SyncQueueItem } from "./db";
 
 // Solo `import type` desde db.ts: db.ts importa estos constructores en su migración v4.
+
+const productPayload = (p: LocalProduct, clientTxId: string): ProductPayload => ({
+  client_tx_id: clientTxId,
+  client_product_id: p.id,
+  name: p.name,
+  price_mru: p.price,
+  stock_qty: p.stock,
+  is_active: p.active,
+  updated_at: new Date(p.updatedAt).toISOString(),
+});
+
+/** Instantánea del producto: cada cambio (alta, edición, archivado, stock) viaja entera e idempotente. */
+export function productQueueItem(p: LocalProduct, ts: number): SyncQueueItem {
+  const clientTxId = crypto.randomUUID();
+  return {
+    entity: "product",
+    entityId: p.id,
+    clientTxId,
+    payload: productPayload(p, clientTxId),
+    status: "pending",
+    attempts: 0,
+    nextRetryAt: 0,
+    lastError: null,
+    createdAt: ts,
+  };
+}
+
+/**
+ * Encola el estado ACTUAL del producto. Si ya hay una operación suya sin enviar (pendiente o en conflicto) se
+ * actualiza esa en vez de apilar otra: editar o vender diez veces seguidas deja una sola subida, con lo último.
+ * Debe llamarse dentro de la misma transacción rw que modificó el producto.
+ */
+export async function enqueueProductById(db: OfflineDB, id: string, ts: number): Promise<void> {
+  const p = await db.products.get(id);
+  if (!p) return;
+  const open = await db.sync_queue
+    .where("[entity+entityId]")
+    .equals(["product", id])
+    .filter((i) => i.status === "pending" || i.status === "conflict")
+    .first();
+  if (open) {
+    await db.sync_queue.update(open.seq!, { payload: productPayload(p, open.clientTxId), status: "pending", attempts: 0, nextRetryAt: 0, lastError: null } as never);
+    return;
+  }
+  await db.sync_queue.add(productQueueItem(p, ts));
+}
 
 export function customerQueueItem(c: LocalCustomer, ts: number): SyncQueueItem {
   return {

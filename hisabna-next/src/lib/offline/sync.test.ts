@@ -1,6 +1,6 @@
 import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
-import { OfflineDB, type LedgerPayload, type PaymentUpdatePayload } from "./db";
+import { OfflineDB, type LedgerPayload, type PaymentUpdatePayload, type SyncEntity } from "./db";
 import { appendLedgerEntry, setPaymentStatus } from "./ledger";
 import { importOrder, closeOrder } from "./orders";
 import { backoffDelay, createSyncEngine, requeueConflicts, type ItemResult, type SyncTransport } from "./sync";
@@ -14,16 +14,16 @@ class FakeServer {
   /** Índice único parcial simulado: referencia -> client_tx_id que la ocupa. */
   refs = new Map<string, string>();
   updates: PaymentUpdatePayload[] = [];
-  calls: ("customer" | "order" | "ledger" | "ledger_status")[] = [];
+  calls: (SyncEntity)[] = [];
   /** Errores transitorios a lanzar en la próxima llamada de cada entidad. */
-  failNext: Partial<Record<"customer" | "order" | "ledger" | "ledger_status", Error>> = {};
+  failNext: Partial<Record<SyncEntity, Error>> = {};
   /** Si true, el servidor APLICA el lote y aun así la respuesta se pierde (timeout). */
   applyThenFail = false;
   /** Rechazos definitivos por client_tx_id / client_customer_id. */
   reject = new Map<string, string>();
   private n = 0;
 
-  private maybeFail(kind: "customer" | "order" | "ledger" | "ledger_status", apply: () => ItemResult[]): ItemResult[] {
+  private maybeFail(kind: SyncEntity, apply: () => ItemResult[]): ItemResult[] {
     this.calls.push(kind);
     const err = this.failNext[kind];
     if (err && !this.applyThenFail) {
@@ -38,7 +38,17 @@ class FakeServer {
     return out;
   }
 
+  products = new Map<string, string>();
   transport: SyncTransport = {
+    products: async (batch) =>
+      this.maybeFail("product", () =>
+        batch.map((p) => {
+          const known = this.products.get(p.client_product_id);
+          const id = known ?? `srv-p-${++this.n}`;
+          this.products.set(p.client_product_id, id);
+          return { clientTxId: p.client_tx_id, status: known ? "updated" : "inserted", serverId: id } as const;
+        }),
+      ),
     customers: async (batch) =>
       this.maybeFail("customer", () =>
         batch.map((c) => {

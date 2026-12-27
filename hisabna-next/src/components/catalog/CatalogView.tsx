@@ -94,6 +94,16 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
 
   // Los booleanos no son indexables en IndexedDB: se filtra en memoria.
   useEffect(() => watch(() => getDb().products.toArray(), setProducts), []);
+  // Error exacto del último intento de subir productos (nunca silencioso): se ve aquí hasta que se resuelva.
+  const [syncError, setSyncError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      watch(
+        async () => (await getDb().sync_queue.where("[entity+status]").anyOf([["product", "pending"], ["product", "conflict"]]).filter((i) => i.lastError !== null).first())?.lastError ?? null,
+        setSyncError,
+      ),
+    [],
+  );
 
   const active = useMemo(() => (products ?? []).filter((p) => p.active), [products]);
   const archivedCount = (products?.length ?? 0) - active.length;
@@ -226,6 +236,12 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
       )}
 
       {confirmDialog}
+
+      {syncError && (
+        <p role="alert" className="mt-3 rounded-card border border-line bg-amber px-3 py-2 text-xs text-on-amber">
+          {t.syncError}: <bdi dir="ltr" className="font-mono">{syncError}</bdi>
+        </p>
+      )}
 
       {pending > 0 && (
         <p role="status" className="mt-3 rounded-card border border-line bg-bone px-3 py-2 text-xs tabular-nums text-ink-muted">

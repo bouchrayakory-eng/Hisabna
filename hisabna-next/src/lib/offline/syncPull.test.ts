@@ -24,6 +24,7 @@ function transport(pull?: SyncTransport["pull"]): SyncTransport & { order: strin
       order.push("push");
       return b.map((c) => ok(c.client_tx_id, `srv-${c.client_customer_id}`));
     },
+    products: async (b) => b.map((p) => ok(p.client_tx_id, `srv-${p.client_product_id}`)),
     orders: async () => [],
     ledger: async () => [],
     paymentUpdates: async () => [],
@@ -33,6 +34,7 @@ function transport(pull?: SyncTransport["pull"]): SyncTransport & { order: strin
 
 const remote = (): RemoteData => ({
   storeId: "S1",
+  products: [],
   customers: [{ id: "srv-m", client_customer_id: "mobile-1", name: "Mariem", phone: "22236112233", notes: null }],
   orders: [],
   ledger: [],

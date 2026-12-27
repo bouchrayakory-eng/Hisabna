@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { RemoteCustomer, RemoteData, RemoteLedger, RemoteOrder } from "../offline/pull";
+import type { RemoteCustomer, RemoteData, RemoteLedger, RemoteOrder, RemoteProduct } from "../offline/pull";
 
 /** PostgREST devuelve como máximo 1000 filas por petición: se pagina siempre. */
 const PAGE = 1000;
 
+const PRODUCT_COLS = "id, client_product_id, name, price_mru, stock_qty, track_stock, is_active, client_updated_at";
 const CUSTOMER_COLS = "id, client_customer_id, name, phone, notes";
 const ORDER_COLS =
   "id, client_order_id, customer_id, status, total_mru, paid_mru, settlement, payment_method, items_json, buyer_name, buyer_phone, source_id, closed_at, created_at";
@@ -26,10 +27,26 @@ export function createSupabasePuller(sb: SupabaseClient, storeId: string): () =>
       if (rows.length < PAGE) return out;
     }
   }
-  return async () => ({
-    storeId,
-    customers: await all<RemoteCustomer>("customers", CUSTOMER_COLS),
-    orders: await all<RemoteOrder>("orders", ORDER_COLS),
-    ledger: await all<RemoteLedger>("ledger_entries", LEDGER_COLS),
-  });
+  /**
+   * Productos tolerantes: si la migración sync_products.sql aún no está ejecutada (faltan columnas), no se bloquea
+   * la descarga de clientes/pedidos/asientos; se devuelve un aviso con el error exacto, que la UI muestra.
+   */
+  async function products(): Promise<{ rows: RemoteProduct[]; warning?: string }> {
+    try {
+      return { rows: await all<RemoteProduct>("products", PRODUCT_COLS) };
+    } catch (e) {
+      return { rows: [], warning: `${e instanceof Error ? e.message : String(e)} (¿ejecutaste supabase/sync_products.sql?)` };
+    }
+  }
+  return async () => {
+    const prod = await products();
+    return {
+      storeId,
+      products: prod.rows,
+      ...(prod.warning ? { warnings: [prod.warning] } : {}),
+      customers: await all<RemoteCustomer>("customers", CUSTOMER_COLS),
+      orders: await all<RemoteOrder>("orders", ORDER_COLS),
+      ledger: await all<RemoteLedger>("ledger_entries", LEDGER_COLS),
+    };
+  };
 }

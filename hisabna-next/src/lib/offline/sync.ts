@@ -4,6 +4,7 @@ import {
   type LedgerPayload,
   type OfflineDB,
   type OrderPayload,
+  type ProductPayload,
   type PaymentUpdatePayload,
   type SyncEntity,
   type SyncQueueItem,
@@ -28,6 +29,8 @@ export type ItemResult = {
  * `rejected` solo cuando el servidor rechaza el elemento de forma definitiva.
  */
 export interface SyncTransport {
+  /** Catálogo: instantánea por producto, "gana el último cambio" en el servidor. */
+  products(batch: ProductPayload[]): Promise<ItemResult[]>;
   customers(batch: CustomerPayload[]): Promise<ItemResult[]>;
   orders(batch: OrderPayload[]): Promise<ItemResult[]>;
   ledger(batch: LedgerPayload[]): Promise<ItemResult[]>;
@@ -44,11 +47,12 @@ export type EntityReport = { synced: number; retry: number; conflict: number; bl
 export type SyncReport = { skipped: boolean } & Record<SyncEntity, EntityReport>;
 
 /** Orden estricto de dependencias: un cliente existe en el servidor antes que sus pedidos y asientos. */
-export const SYNC_ORDER: readonly SyncEntity[] = ["customer", "order", "ledger", "ledger_status"];
+export const SYNC_ORDER: readonly SyncEntity[] = ["product", "customer", "order", "ledger", "ledger_status"];
 
 const emptyEntity = (): EntityReport => ({ synced: 0, retry: 0, conflict: 0, blocked: 0 });
 const emptyReport = (skipped = false): SyncReport => ({
   skipped,
+  product: emptyEntity(),
   customer: emptyEntity(),
   order: emptyEntity(),
   ledger: emptyEntity(),
@@ -113,11 +117,11 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
     return { kind: "blocked" }; // pendiente o reintentando: se resolverá en un sync posterior
   }
 
-  type Ready = { item: SyncQueueItem; wire: CustomerPayload | OrderPayload | LedgerPayload | PaymentUpdatePayload };
+  type Ready = { item: SyncQueueItem; wire: ProductPayload | CustomerPayload | OrderPayload | LedgerPayload | PaymentUpdatePayload };
   type Resolution = ({ kind: "ready" } & Ready) | { kind: "blocked" } | { kind: "conflict"; reason: string };
 
   async function resolve(item: SyncQueueItem): Promise<Resolution> {
-    if (item.entity === "customer") return { kind: "ready", item, wire: item.payload };
+    if (item.entity === "customer" || item.entity === "product") return { kind: "ready", item, wire: item.payload };
 
     if (item.entity === "ledger_status") {
       // El abono debe existir ya en el servidor: se envía solo cuando su asiento está sincronizado.
@@ -193,7 +197,8 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
 
   async function markSynced(item: SyncQueueItem, serverId: string | null): Promise<void> {
     const d = db();
-    await d.transaction("rw", d.sync_queue, d.customers, d.orders, d.ledger_entries, async () => {
+    await d.transaction("rw", d.sync_queue, d.products, d.customers, d.orders, d.ledger_entries, async () => {
+      if (item.entity === "product" && serverId) await d.products.update(item.entityId, { serverId });
       if (item.entity === "customer" && serverId) await d.customers.update(item.entityId, { serverId });
       if (item.entity === "order" && serverId) await d.orders.update(item.entityId, { serverId });
       if (item.entity === "ledger") await d.ledger_entries.update(item.entityId, { syncStatus: "synced" });
@@ -203,6 +208,7 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
 
   function send(entity: SyncEntity, wire: Ready["wire"][]): Promise<ItemResult[]> {
     const t = opts.transport;
+    if (entity === "product") return t.products(wire as ProductPayload[]);
     if (entity === "customer") return t.customers(wire as CustomerPayload[]);
     if (entity === "order") return t.orders(wire as OrderPayload[]);
     if (entity === "ledger_status") return t.paymentUpdates(wire as PaymentUpdatePayload[]);
@@ -260,7 +266,7 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
         } else if (r.status === "rejected") {
           await markConflict(item, r.reason ?? "rejected");
           rep.conflict++;
-        } else if ((item.entity === "customer" || item.entity === "order") && !r.serverId) {
+        } else if ((item.entity === "customer" || item.entity === "order" || item.entity === "product") && !r.serverId) {
           await markRetry([item], "missing_server_id");
           rep.retry++;
         } else {
@@ -286,7 +292,9 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
       const data = await pull.call(opts.transport);
       if ((await mergeRemote(d, data, now)).skipped) throw new Error("store_mismatch: los datos locales pertenecen a otra tienda");
       await d.settings.put({ key: PULL_AT_KEY, value: String(now()) });
-      await d.settings.delete(PULL_ERROR_KEY);
+      // Descarga parcial (p. ej. falta el SQL de productos): lo demás se fusionó, y el aviso queda visible.
+      if (data.warnings && data.warnings.length > 0) await d.settings.put({ key: PULL_ERROR_KEY, value: data.warnings.join(" | ") });
+      else await d.settings.delete(PULL_ERROR_KEY);
     } catch (e) {
       await d.settings.put({ key: PULL_ERROR_KEY, value: errorMessage(e) }).catch(() => {});
     }

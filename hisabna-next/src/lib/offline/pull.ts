@@ -7,6 +7,7 @@ import {
   type LocalCustomer,
   type LocalLedgerEntry,
   type LocalOrder,
+  type LocalProduct,
   type OfflineDB,
   type OrderLine,
   type PayMethod,
@@ -58,12 +59,30 @@ export type RemoteLedger = {
   verified_at: string | null;
   verified_by: string | null;
 };
+export type RemoteProduct = {
+  id: string;
+  client_product_id: string | null;
+  name: string;
+  price_mru: number | string;
+  stock_qty: number | string | null;
+  /** false = sin control de stock (local: stock null). */
+  track_stock: boolean | null;
+  is_active: boolean | null;
+  client_updated_at: string | null;
+};
 /** Todo lo de UNA tienda. `storeId` viaja con los datos para que la fusión compruebe que es la dueña de lo local. */
-export type RemoteData = { storeId: string; customers: RemoteCustomer[]; orders: RemoteOrder[]; ledger: RemoteLedger[] };
+export type RemoteData = {
+  storeId: string;
+  /** Avisos de descarga parcial (p. ej. productos sin migrar): se muestran, no se ocultan. */
+  warnings?: string[];
+  products: RemoteProduct[];
+  customers: RemoteCustomer[]; orders: RemoteOrder[]; ledger: RemoteLedger[];
+};
 
 export type MergeReport = {
   /** La tienda no es la dueña de los datos locales: no se tocó nada. */
   skipped: boolean;
+  products: number;
   customers: number;
   orders: number;
   ledger: number;
@@ -98,11 +117,12 @@ function parseLines(raw: unknown): OrderLine[] {
  *  - Nunca pisa trabajo local sin subir: un cliente/pedido/asiento con operaciones pendientes en la cola no se modifica.
  *  - Idempotente: reejecutarla no duplica (enlaza por serverId, client_customer_id/client_order_id y client_tx_id).
  *  - HSB1: un pedido remoto cuyo `source_id` ya existe en local no se vuelve a insertar (mismo mensaje = un pedido).
- *  - No toca stock, catálogo, cola ni auditoría.
+ *  - Catálogo: gana la edición más reciente (client_updated_at); un producto con cambios en cola no se toca.
+ *  - No toca la cola ni la auditoría.
  */
 export async function mergeRemote(db: OfflineDB, data: RemoteData, now: () => number = Date.now): Promise<MergeReport> {
-  const report: MergeReport = { skipped: false, customers: 0, orders: 0, ledger: 0, unlinked: 0 };
-  await db.transaction("rw", [db.customers, db.orders, db.ledger_entries, db.sync_queue, db.settings], async () => {
+  const report: MergeReport = { skipped: false, products: 0, customers: 0, orders: 0, ledger: 0, unlinked: 0 };
+  await db.transaction("rw", [db.products, db.customers, db.orders, db.ledger_entries, db.sync_queue, db.settings], async () => {
     if ((await db.settings.get(SYNC_OWNER_KEY))?.value !== data.storeId) {
       report.skipped = true;
       return;
@@ -110,6 +130,47 @@ export async function mergeRemote(db: OfflineDB, data: RemoteData, now: () => nu
     const ts = now();
     const queued = await db.sync_queue.where("status").anyOf("pending", "syncing", "conflict").toArray();
     const queuedKeys = new Set(queued.map((q) => `${q.entity}:${q.entityId}`));
+
+    // ---- productos (última edición gana; lo propio sin subir no se pisa) ----
+    const localProducts = await db.products.toArray();
+    const prodByLocalId = new Map(localProducts.map((p) => [p.id, p]));
+    const prodByServerId = new Map(localProducts.flatMap((p) => (p.serverId ? [[p.serverId, p] as const] : [])));
+    for (const r of data.products ?? []) {
+      let local = prodByServerId.get(r.id);
+      const viaClient = r.client_product_id ? prodByLocalId.get(r.client_product_id) : undefined;
+      if (!local && viaClient && (!viaClient.serverId || viaClient.serverId === r.id)) local = viaClient;
+      const remoteAt = ms(r.client_updated_at, 0);
+      const name = (r.name ?? "").trim().replace(/\s+/g, " ");
+      const price = Math.round(num(r.price_mru));
+      if (name === "" || price <= 0) continue; // fila no válida para este catálogo
+      const stock = r.track_stock === false || r.stock_qty === null ? null : Math.max(0, Math.round(num(r.stock_qty)));
+      const active = r.is_active !== false;
+      if (local) {
+        if (queuedKeys.has(`product:${local.id}`)) continue; // cambio propio pendiente: manda lo local
+        const changed = local.name !== name || local.price !== price || local.stock !== stock || local.active !== active;
+        const link = local.serverId !== r.id;
+        if (!changed && !link) continue;
+        if (changed && remoteAt <= local.updatedAt) {
+          if (link) await db.products.update(local.id, { serverId: r.id });
+          continue;
+        }
+        await db.products.update(local.id, { name, price, stock, active, serverId: r.id, ...(remoteAt > 0 ? { updatedAt: remoteAt } : {}) });
+        if (changed) report.products++;
+        continue;
+      }
+      const taken = r.client_product_id ? await db.products.get(r.client_product_id) : undefined;
+      const p: LocalProduct = {
+        id: r.client_product_id && !taken ? r.client_product_id : crypto.randomUUID(),
+        name,
+        price,
+        stock,
+        active,
+        updatedAt: remoteAt > 0 ? remoteAt : ts,
+        serverId: r.id,
+      };
+      await db.products.add(p);
+      report.products++;
+    }
 
     // ---- clientes ----
     const localCustomers = await db.customers.toArray();
