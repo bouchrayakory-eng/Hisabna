@@ -8,6 +8,8 @@ const PRODUCT_COLS = "id, client_product_id, name, price_mru, stock_qty, track_s
 const CUSTOMER_COLS = "id, client_customer_id, name, phone, notes";
 const ORDER_COLS =
   "id, client_order_id, customer_id, status, total_mru, paid_mru, settlement, payment_method, items_json, buyer_name, buyer_phone, source_id, closed_at, created_at";
+/** Sin las columnas de supabase/payment_antifraud.sql (status, verified_at, verified_by). */
+const LEDGER_BASE_COLS = "id, customer_id, order_id, client_tx_id, entry_type, amount_mru, payment_method, reference_code, note, created_at";
 const LEDGER_COLS =
   "id, customer_id, order_id, client_tx_id, entry_type, amount_mru, payment_method, reference_code, note, created_at, status, verified_at, verified_by";
 
@@ -38,15 +40,33 @@ export function createSupabasePuller(sb: SupabaseClient, storeId: string): () =>
       return { rows: [], warning: `${e instanceof Error ? e.message : String(e)} (¿ejecutaste supabase/sync_products.sql?)` };
     }
   }
+  /**
+   * Asientos tolerantes a la migración payment_antifraud.sql pendiente (42703 = columna inexistente): se descargan
+   * sin las columnas de verificación (se tratan como verificados) y se devuelve un aviso con el error exacto.
+   */
+  async function ledger(): Promise<{ rows: RemoteLedger[]; warning?: string }> {
+    try {
+      return { rows: await all<RemoteLedger>("ledger_entries", LEDGER_COLS) };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (!msg.includes("[42703]")) throw e;
+      return {
+        rows: await all<RemoteLedger>("ledger_entries", LEDGER_BASE_COLS),
+        warning: `${msg} (¿ejecutaste supabase/payment_antifraud.sql?)`,
+      };
+    }
+  }
   return async () => {
     const prod = await products();
+    const led = await ledger();
+    const warnings = [prod.warning, led.warning].filter((w): w is string => !!w);
     return {
       storeId,
       products: prod.rows,
-      ...(prod.warning ? { warnings: [prod.warning] } : {}),
+      ...(warnings.length > 0 ? { warnings } : {}),
       customers: await all<RemoteCustomer>("customers", CUSTOMER_COLS),
       orders: await all<RemoteOrder>("orders", ORDER_COLS),
-      ledger: await all<RemoteLedger>("ledger_entries", LEDGER_COLS),
+      ledger: led.rows,
     };
   };
 }
