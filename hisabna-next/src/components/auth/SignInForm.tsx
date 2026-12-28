@@ -5,7 +5,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { getDb } from "@/lib/offline/db";
 import { getSupabase } from "@/lib/supabase/client";
+import { countUnsent, signOutAndWipe } from "@/lib/supabase/signOut";
 
 const field = "min-h-11 w-full rounded-lg border border-line bg-paper px-3 text-base";
 
@@ -40,9 +42,28 @@ export function SignInForm({ locale, t }: { locale: Locale; t: Dictionary["auth"
     }
   }
 
-  async function signOut() {
-    await getSupabase()?.auth.signOut(); // los datos locales NO se borran
-    setEmail(null);
+  const [unsent, setUnsent] = useState<number | null>(null);
+  async function signOut(confirmed = false) {
+    const sb = getSupabase();
+    if (!sb || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const n = await countUnsent(getDb());
+      if (n > 0 && !confirmed) {
+        setUnsent(n); // hay cambios sin subir: se pide confirmar que se descartan
+        return;
+      }
+      await signOutAndWipe(sb, getDb(), localStorage);
+      setUnsent(null);
+      setEmail(null);
+      router.replace(`/${locale}/login`);
+      router.refresh();
+    } catch {
+      setError(t.signOutFailed);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -55,9 +76,11 @@ export function SignInForm({ locale, t }: { locale: Locale; t: Dictionary["auth"
           <p className="text-sm">
             {t.signedInAs} <bdi dir="ltr">{email}</bdi>
           </p>
-          <button type="button" onClick={signOut} className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium">
-            {t.signOut}
+          {unsent !== null && <p role="alert" className="text-sm text-ink-muted">{t.signOutPending.replace("{count}", String(unsent))}</p>}
+          <button type="button" disabled={busy} onClick={() => void signOut(unsent !== null)} className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium disabled:opacity-50">
+            {unsent !== null ? t.signOutDiscard : t.signOut}
           </button>
+          {error && <p role="alert" className="text-sm text-ink-muted">{error}</p>}
         </div>
       ) : configured ? (
         <form onSubmit={submit} className="space-y-3">

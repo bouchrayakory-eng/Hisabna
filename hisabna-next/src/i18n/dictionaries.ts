@@ -366,6 +366,11 @@ export type Dictionary = {
     signOutPending: string;
     signOutCancel: string;
     signOutFailed: string;
+    /** Botón de confirmación cuando hay cambios sin subir: se borrarán de este dispositivo. */
+    signOutDiscard: string;
+    /** Pantalla protegida sin sesión: los datos de la cuenta anterior no se muestran. */
+    lockedTitle: string;
+    lockedBody: string;
     email: string;
     password: string;
     submitting: string;
@@ -426,9 +431,12 @@ const es: Dictionary = {
     signIn: "Iniciar sesión",
     signOut: "Cerrar sesión",
     signOutTitle: "¿Cerrar sesión?",
-    signOutPending: "Tienes {count} cambios que aún no se han subido. Siguen guardados en este dispositivo y se subirán cuando vuelvas a iniciar sesión con conexión.",
+    signOutPending: "Tienes {count} cambios que aún no se han subido al servidor. Si cierras sesión ahora se borrarán de este dispositivo y se perderán. Conéctate y sincroniza antes, o descártalos.",
     signOutCancel: "Cancelar",
     signOutFailed: "No se pudo cerrar la sesión. Inténtalo de nuevo.",
+    signOutDiscard: "Cerrar sesión y descartar",
+    lockedTitle: "Sesión cerrada",
+    lockedBody: "Inicia sesión para ver los datos de tu tienda. No se muestran datos sin una sesión activa.",
     email: "Correo",
     password: "Contraseña",
     submitting: "Entrando…",
@@ -747,9 +755,12 @@ const fr: Dictionary = {
     signIn: "Se connecter",
     signOut: "Déconnexion",
     signOutTitle: "Se déconnecter ?",
-    signOutPending: "{count} modifications n'ont pas encore été envoyées. Elles restent enregistrées sur cet appareil et seront envoyées à votre prochaine connexion avec du réseau.",
+    signOutPending: "{count} modifications n'ont pas encore été envoyées au serveur. Si vous vous déconnectez maintenant, elles seront supprimées de cet appareil et perdues. Connectez-vous et synchronisez d'abord, ou abandonnez-les.",
     signOutCancel: "Annuler",
     signOutFailed: "Impossible de se déconnecter. Réessayez.",
+    signOutDiscard: "Se déconnecter et abandonner",
+    lockedTitle: "Session fermée",
+    lockedBody: "Connectez-vous pour voir les données de votre boutique. Aucune donnée n'est affichée sans session active.",
     email: "E-mail",
     password: "Mot de passe",
     submitting: "Connexion…",
@@ -1080,9 +1091,12 @@ const ar: Dictionary = {
     signIn: "تسجيل الدخول",
     signOut: "تسجيل الخروج",
     signOutTitle: "تسجيل الخروج؟",
-    signOutPending: "لديك {count} تغييرات لم يتم رفعها بعد. ستبقى محفوظة على هذا الجهاز وسيتم رفعها عند تسجيل الدخول مرة أخرى مع توفر الاتصال.",
+    signOutPending: "لديك {count} تغييرات لم يتم رفعها إلى الخادم بعد. إذا سجلت الخروج الآن فسيتم حذفها من هذا الجهاز وستضيع. اتصل بالإنترنت وزامن أولاً، أو تخلَّ عنها.",
     signOutCancel: "إلغاء",
     signOutFailed: "تعذّر تسجيل الخروج. حاول مرة أخرى.",
+    signOutDiscard: "تسجيل الخروج والتخلي عنها",
+    lockedTitle: "تم تسجيل الخروج",
+    lockedBody: "سجّل الدخول لعرض بيانات متجرك. لا تُعرض أي بيانات بدون جلسة نشطة.",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
     submitting: "جارٍ الدخول…",

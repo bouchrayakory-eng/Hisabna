@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 import { formatPlural, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import { BrandMark } from "./BrandMark";
@@ -10,7 +10,9 @@ import { InstallButton } from "./InstallButton";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SignOutButton } from "./SignOutButton";
 import { StoreNotice } from "./StoreNotice";
+import { getDb, watch } from "@/lib/offline/db";
 import { usePullError } from "@/lib/offline/settings";
+import { SYNC_OWNER_KEY } from "@/lib/supabase/activeStore";
 import { useSync } from "./sync-context";
 
 const icons = {
@@ -100,6 +102,19 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { auth } = useSync();
+  // ¿Los datos locales pertenecen a una cuenta? (undefined = aún leyendo). Sin dueño = uso local anónimo.
+  const [owner, setOwner] = useState<string | null | undefined>(undefined);
+  useEffect(() => watch(() => getDb().settings.get(SYNC_OWNER_KEY), (row) => setOwner(row?.value ?? null)), []);
+  // Pantalla protegida sin sesión: NO se muestran datos locales de la cuenta (pueden ser de otra persona).
+  const onLogin = pathname === `/${locale}/login`;
+  const locked = auth === "signed_out" && !!owner && !onLogin;
+  useEffect(() => {
+    if (!locked) return;
+    router.replace(`/${locale}/login`);
+    router.refresh();
+  }, [locked, locale, router]);
 
   // Página pública de pedido (la abre el cliente final): sin cabecera, estado ni navegación del comercio.
   if (pathname === `/${locale}/order`) {
@@ -118,7 +133,7 @@ export function AppShell({
         </span>
         <div className="flex shrink-0 items-center gap-1">
           <LanguageSwitcher locale={locale} label={dict.language.label} />
-          <SignOutButton dict={dict} />
+          <SignOutButton dict={dict} locale={locale} />
         </div>
       </header>
 
@@ -128,7 +143,17 @@ export function AppShell({
       <StoreNotice dict={dict} />
 
       <main className="safe-x flex-1 py-4" style={{ paddingBottom: "calc(var(--nav-height) + 1.5rem + env(safe-area-inset-bottom))" }}>
-        {children}
+        {locked ? (
+          <section role="alert" className="rounded-card border border-line bg-bone p-4 text-sm">
+            <h1 className="font-semibold">{dict.auth.lockedTitle}</h1>
+            <p className="mt-1 text-ink-muted">{dict.auth.lockedBody}</p>
+            <Link href={`/${locale}/login`} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-line px-4 font-medium">
+              {dict.auth.signIn}
+            </Link>
+          </section>
+        ) : (
+          children
+        )}
       </main>
 
       <nav

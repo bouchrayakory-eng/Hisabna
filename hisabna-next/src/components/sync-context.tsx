@@ -35,6 +35,8 @@ type SyncState = {
   /** Hay transporte configurado: sin él la cola solo se acumula localmente. */
   canSync: boolean;
   syncNow: () => void;
+  /** Sincroniza y ESPERA el resultado (p. ej. antes de cerrar sesión). Sin transporte o sin red no hace nada. */
+  flush: () => Promise<void>;
 };
 
 const SyncContext = createContext<SyncState | null>(null);
@@ -97,6 +99,10 @@ export function SyncProvider({
     if (engine && navigator.onLine) void engine.syncNow().catch(() => {});
   }, [engine]);
 
+  const flush = useCallback(async () => {
+    if (engine && navigator.onLine) await engine.syncNow().catch(() => {});
+  }, [engine]);
+
   const value = useMemo(
     () => ({
       auth,
@@ -107,6 +113,7 @@ export function SyncProvider({
       syncing,
       canSync: engine !== null,
       syncNow,
+      flush,
       storeIssue,
       expectSync,
       keepLocal: onKeepLocal,
@@ -114,7 +121,7 @@ export function SyncProvider({
       retryStore: onRetryStore,
       createStore: onCreateStore,
     }),
-    [auth, online, pending, setPending, conflicts, syncing, engine, syncNow, storeIssue, expectSync, onKeepLocal, onDiscardLocal, onRetryStore, onCreateStore],
+    [auth, online, pending, setPending, conflicts, syncing, engine, syncNow, flush, storeIssue, expectSync, onKeepLocal, onDiscardLocal, onRetryStore, onCreateStore],
   );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }

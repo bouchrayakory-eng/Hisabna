@@ -1,30 +1,56 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { getDb } from "@/lib/offline/db";
+import { flushAuditRemote } from "@/lib/supabase/auditSync";
 import { getSupabase } from "@/lib/supabase/client";
+import { countUnsent, signOutAndWipe } from "@/lib/supabase/signOut";
 import { useSync } from "./sync-context";
 
 /**
- * Cerrar sesión desde la cabecera (solo con sesión activa). Con cambios locales sin subir
- * pide confirmación; los datos locales NO se borran (SyncGate limpia solo la tienda activa en caché).
+ * Cerrar sesión desde la cabecera (solo con sesión activa). Orden: 1) con red intenta subir lo pendiente,
+ * 2) si aún quedan cambios sin subir pide confirmar que se DESCARTAN, 3) cierra sesión y borra los datos
+ * locales de la cuenta (IndexedDB + tienda en caché), 4) navega a login y refresca la caché del router.
  */
-export function SignOutButton({ dict }: { dict: Dictionary }) {
-  const { auth, pending } = useSync();
-  const [confirming, setConfirming] = useState(false);
+export function SignOutButton({ dict, locale }: { dict: Dictionary; locale: Locale }) {
+  const { auth, flush } = useSync();
+  const router = useRouter();
+  const [unsent, setUnsent] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const t = dict.auth;
 
   if (auth !== "signed_in") return null;
+  const confirming = unsent !== null;
 
-  const doSignOut = async () => {
+  const finish = async () => {
+    const sb = getSupabase();
+    if (!sb) throw new Error("not_configured");
+    await signOutAndWipe(sb, getDb(), localStorage);
+    setUnsent(null);
+    router.replace(`/${locale}/login`);
+    router.refresh(); // descarta la caché de rutas: no queda renderizada la vista protegida anterior
+  };
+
+  const run = async (check: boolean) => {
     setBusy(true);
     setFailed(false);
     try {
-      const { error } = (await getSupabase()?.auth.signOut()) ?? {};
-      if (error) throw error;
-      setConfirming(false);
+      if (check) {
+        if (navigator.onLine) {
+          await flush();
+          await flushAuditRemote().catch(() => {});
+        }
+        const n = await countUnsent(getDb());
+        if (n > 0) {
+          setUnsent(n);
+          return;
+        }
+      }
+      await finish();
     } catch {
       setFailed(true);
     } finally {
@@ -32,16 +58,11 @@ export function SignOutButton({ dict }: { dict: Dictionary }) {
     }
   };
 
-  const onClick = () => {
-    if (pending > 0) setConfirming(true);
-    else void doSignOut();
-  };
-
   return (
     <>
       <button
         type="button"
-        onClick={onClick}
+        onClick={() => void run(true)}
         disabled={busy}
         aria-label={t.signOut}
         className="inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-xs font-medium text-ink-muted hover:bg-bone-strong disabled:opacity-50 sm:w-auto sm:px-3"
@@ -64,21 +85,21 @@ export function SignOutButton({ dict }: { dict: Dictionary }) {
               <p id="signout-title" className="font-semibold">
                 {t.signOutTitle}
               </p>
-              <p className="mt-1 text-ink-muted">{t.signOutPending.replace("{count}", String(pending))}</p>
+              <p className="mt-1 text-ink-muted">{t.signOutPending.replace("{count}", String(unsent))}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={doSignOut}
+                  onClick={() => void run(false)}
                   disabled={busy}
                   autoFocus
                   className="min-h-11 rounded-md border border-line bg-ink px-4 text-sm font-medium text-paper disabled:opacity-50"
                 >
-                  {t.signOut}
+                  {t.signOutDiscard}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setConfirming(false);
+                    setUnsent(null);
                     setFailed(false);
                   }}
                   disabled={busy}
