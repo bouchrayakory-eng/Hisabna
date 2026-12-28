@@ -25,6 +25,7 @@ function transport(pull?: SyncTransport["pull"]): SyncTransport & { order: strin
       return b.map((c) => ok(c.client_tx_id, `srv-${c.client_customer_id}`));
     },
     products: async (b) => b.map((p) => ok(p.client_tx_id, `srv-${p.client_product_id}`)),
+    stock: async () => [],
     orders: async () => [],
     ledger: async () => [],
     paymentUpdates: async () => [],

@@ -29,6 +29,27 @@ export function productQueueItem(p: LocalProduct, ts: number): SyncQueueItem {
 }
 
 /**
+ * Encola un movimiento de stock (delta con signo). NO se fusiona con otros: cada uno lleva su client_tx_id y el
+ * servidor lo aplica una sola vez (reenviar es seguro; modificar un delta ya enviado no lo sería).
+ * Debe llamarse dentro de la misma transacción rw que cambió el stock local.
+ */
+export async function enqueueStockDelta(db: OfflineDB, productId: string, delta: number, ts: number): Promise<void> {
+  if (delta === 0) return;
+  const clientTxId = crypto.randomUUID();
+  await db.sync_queue.add({
+    entity: "stock",
+    entityId: productId,
+    clientTxId,
+    payload: { client_tx_id: clientTxId, client_product_id: productId, delta, created_at: new Date(ts).toISOString() },
+    status: "pending",
+    attempts: 0,
+    nextRetryAt: 0,
+    lastError: null,
+    createdAt: ts,
+  });
+}
+
+/**
  * Encola el estado ACTUAL del producto. Si ya hay una operación suya sin enviar (pendiente o en conflicto) se
  * actualiza esa en vez de apilar otra: editar o vender diez veces seguidas deja una sola subida, con lo último.
  * Debe llamarse dentro de la misma transacción rw que modificó el producto.

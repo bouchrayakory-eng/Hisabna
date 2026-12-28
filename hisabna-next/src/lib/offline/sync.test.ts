@@ -39,7 +39,16 @@ class FakeServer {
   }
 
   products = new Map<string, string>();
+  stockApplied = new Map<string, number>(); // client_tx_id -> delta (idempotente)
   transport: SyncTransport = {
+    stock: async (batch) =>
+      this.maybeFail("stock", () =>
+        batch.map((m) => {
+          const dup = this.stockApplied.has(m.client_tx_id);
+          this.stockApplied.set(m.client_tx_id, m.delta);
+          return { clientTxId: m.client_tx_id, status: dup ? "duplicate" : "updated" } as const;
+        }),
+      ),
     products: async (batch) =>
       this.maybeFail("product", () =>
         batch.map((p) => {

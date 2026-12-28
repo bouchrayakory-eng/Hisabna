@@ -48,12 +48,16 @@ describe("encolado de productos", () => {
     expect((await queue())[0].payload).toMatchObject({ stock_qty: null });
   });
 
-  it("vender descuenta stock y lo encola", async () => {
+  it("vender descuenta stock y encola un DELTA (no una instantánea)", async () => {
     const p = await saveProduct({ name: "Arroz", price: 600, stock: 5 }, 10, db);
     await db.sync_queue.clear();
     await db.customers.add({ id: "c1", name: "Ana", phone: "22244010203", balance: 0, updatedAt: 0 });
     await createOrder({ customerId: "c1", lines: [{ productId: p.id, qty: 2 }] }, db, () => 50);
-    expect((await queue())[0].payload).toMatchObject({ client_product_id: p.id, stock_qty: 3 });
+    expect(await queue()).toHaveLength(0);
+    const moves = await db.sync_queue.where("entity").equals("stock").toArray();
+    expect(moves).toHaveLength(1);
+    expect(moves[0].payload).toMatchObject({ client_product_id: p.id, delta: -2 });
+    expect((await db.products.get(p.id))?.updatedAt).toBe(10); // la venta no cuenta como edición del catálogo
   });
 
   it("la migración v7 encola los productos que ya existían", async () => {
@@ -80,6 +84,7 @@ describe("subida de productos", () => {
     const sent: string[] = [];
     const ok = (id: string, s: string): ItemResult => ({ clientTxId: id, status: "inserted", serverId: s });
     const transport = {
+      stock: async () => [],
       products: async (b) => (sent.push(...b.map((x) => x.client_product_id)), b.map((x) => ok(x.client_tx_id, "srv-9"))),
       customers: async () => [],
       orders: async () => [],
@@ -95,6 +100,7 @@ describe("subida de productos", () => {
   it("un fallo del servidor deja el error exacto en la cola para mostrarlo", async () => {
     await saveProduct({ name: "Arroz", price: 600, stock: 5 }, 10, db);
     const transport = {
+      stock: async () => [],
       products: async () => {
         throw new Error("sync_products_batch: function not found [PGRST202]");
       },
@@ -142,3 +148,56 @@ describe("descarga de productos (mergeRemote)", () => {
     expect(await db.products.count()).toBe(0);
   });
 });
+
+describe("stock por deltas", () => {
+  const moves = () => db.sync_queue.where("entity").equals("stock").toArray();
+
+  it("cada venta es su propio delta con su client_tx_id (no se fusionan)", async () => {
+    const p = await saveProduct({ name: "Arroz", price: 600, stock: 10 }, 10, db);
+    await db.customers.add({ id: "c1", name: "Ana", phone: "22244010203", balance: 0, updatedAt: 0 });
+    await createOrder({ customerId: "c1", lines: [{ productId: p.id, qty: 2 }] }, db, () => 20);
+    await createOrder({ customerId: "c1", lines: [{ productId: p.id, qty: 3 }] }, db, () => 30);
+    const m = await moves();
+    expect(m.map((x) => (x.payload as { delta: number }).delta)).toEqual([-2, -3]);
+    expect(new Set(m.map((x) => x.clientTxId)).size).toBe(2);
+  });
+
+  it("el ajuste manual de stock entre dos valores con control viaja como delta", async () => {
+    const p = await saveProduct({ name: "Arroz", price: 600, stock: 5 }, 10, db);
+    await saveProduct({ id: p.id, name: "Arroz", price: 600, stock: 8 }, 20, db);
+    expect((await moves()).map((x) => (x.payload as { delta: number }).delta)).toEqual([3]);
+  });
+
+  it("el motor envía el producto antes que sus deltas", async () => {
+    const p = await saveProduct({ name: "Arroz", price: 600, stock: 5 }, 10, db);
+    await db.customers.add({ id: "c1", name: "Ana", phone: "22244010203", balance: 0, updatedAt: 0 });
+    await createOrder({ customerId: "c1", lines: [{ productId: p.id, qty: 2 }] }, db, () => 20);
+    const calls: string[] = [];
+    const transport = {
+      products: async (b) => (calls.push("product"), b.map((x) => ({ clientTxId: x.client_tx_id, status: "inserted" as const, serverId: "srv-p" }))),
+      stock: async (b) => (calls.push("stock"), b.map((x) => ({ clientTxId: x.client_tx_id, status: "updated" as const }))),
+      customers: async () => [],
+      orders: async () => [],
+      ledger: async () => [],
+      paymentUpdates: async () => [],
+    } satisfies SyncTransport;
+    const rep = await createSyncEngine({ transport, db, now: () => T }).syncNow();
+    expect(calls).toEqual(["product", "stock"]);
+    expect(rep.stock.synced).toBe(1);
+  });
+
+  it("mergeRemote: stock remoto + deltas propios sin subir (la venta local no se pierde)", async () => {
+    await db.products.add({ id: "p-1", name: "Arroz", price: 600, stock: 7, active: true, updatedAt: T, serverId: "srv-1" });
+    // 3 vendidas aquí sin subir; el servidor (otro dispositivo vendió 2) dice 8 -> 8 - 3 = 5
+    await db.sync_queue.add({ entity: "stock", entityId: "p-1", clientTxId: "m1", payload: { client_tx_id: "m1", client_product_id: "p-1", delta: -3, created_at: "x" }, status: "pending", attempts: 0, nextRetryAt: 0, lastError: null, createdAt: 0 });
+    await mergeRemote(db, data([rp({ stock_qty: "8.000" })]), () => T);
+    expect((await db.products.get("p-1"))?.stock).toBe(5);
+  });
+
+  it("mergeRemote: sin deltas pendientes el stock es el del servidor, aunque el nombre local sea más nuevo", async () => {
+    await db.products.add({ id: "p-1", name: "Local", price: 600, stock: 7, active: true, updatedAt: T + 5000, serverId: "srv-1" });
+    await mergeRemote(db, data([rp({ stock_qty: "4" })]), () => T);
+    expect(await db.products.get("p-1")).toMatchObject({ stock: 4, name: "Local" });
+  });
+});
+

@@ -1,5 +1,5 @@
 import { recordAuditSafe } from "./audit";
-import { enqueueProductById } from "./syncQueue";
+import { enqueueProductById, enqueueStockDelta } from "./syncQueue";
 import { getDb, type LocalProduct, type OfflineDB } from "./db";
 
 export type ProductInput = {
@@ -35,7 +35,9 @@ export async function saveProduct(input: ProductInput, now: number = Date.now(),
       if (!existing) throw new ProductError("not_found");
       const next = { ...existing, name, price: input.price, stock: input.stock, updatedAt: now };
       await db.products.put(next);
-      await enqueueProductById(db, next.id, now);
+      await enqueueProductById(db, next.id, now); // nombre/precio/activo/control de stock: instantánea (gana el último)
+      // Ajuste manual de stock entre dos valores con control: viaja como delta para no pisar ventas de otros dispositivos.
+      if (existing.stock !== null && next.stock !== null) await enqueueStockDelta(db, next.id, next.stock - existing.stock, now);
       return next;
     }
     const product: LocalProduct = {

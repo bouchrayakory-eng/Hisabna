@@ -5,6 +5,7 @@ import {
   type OfflineDB,
   type OrderPayload,
   type ProductPayload,
+  type StockPayload,
   type PaymentUpdatePayload,
   type SyncEntity,
   type SyncQueueItem,
@@ -31,6 +32,8 @@ export type ItemResult = {
 export interface SyncTransport {
   /** Catálogo: instantánea por producto, "gana el último cambio" en el servidor. */
   products(batch: ProductPayload[]): Promise<ItemResult[]>;
+  /** Movimientos de stock (deltas): el servidor los suma, idempotente por client_tx_id. */
+  stock(batch: StockPayload[]): Promise<ItemResult[]>;
   customers(batch: CustomerPayload[]): Promise<ItemResult[]>;
   orders(batch: OrderPayload[]): Promise<ItemResult[]>;
   ledger(batch: LedgerPayload[]): Promise<ItemResult[]>;
@@ -47,12 +50,13 @@ export type EntityReport = { synced: number; retry: number; conflict: number; bl
 export type SyncReport = { skipped: boolean } & Record<SyncEntity, EntityReport>;
 
 /** Orden estricto de dependencias: un cliente existe en el servidor antes que sus pedidos y asientos. */
-export const SYNC_ORDER: readonly SyncEntity[] = ["product", "customer", "order", "ledger", "ledger_status"];
+export const SYNC_ORDER: readonly SyncEntity[] = ["product", "stock", "customer", "order", "ledger", "ledger_status"];
 
 const emptyEntity = (): EntityReport => ({ synced: 0, retry: 0, conflict: 0, blocked: 0 });
 const emptyReport = (skipped = false): SyncReport => ({
   skipped,
   product: emptyEntity(),
+  stock: emptyEntity(),
   customer: emptyEntity(),
   order: emptyEntity(),
   ledger: emptyEntity(),
@@ -106,9 +110,9 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
 
   // ---- dependencias -------------------------------------------------------
 
-  async function dependency(entity: "customer" | "order", localId: string): Promise<Dep> {
+  async function dependency(entity: "customer" | "order" | "product", localId: string): Promise<Dep> {
     const d = db();
-    const row = entity === "customer" ? await d.customers.get(localId) : await d.orders.get(localId);
+    const row = entity === "customer" ? await d.customers.get(localId) : entity === "order" ? await d.orders.get(localId) : await d.products.get(localId);
     if (!row) return { kind: "conflict", reason: `${entity}_missing_locally` };
     if (row.serverId) return { kind: "ok", serverId: row.serverId };
     const ops = await d.sync_queue.where("[entity+entityId]").equals([entity, localId]).toArray();
@@ -117,11 +121,17 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
     return { kind: "blocked" }; // pendiente o reintentando: se resolverá en un sync posterior
   }
 
-  type Ready = { item: SyncQueueItem; wire: ProductPayload | CustomerPayload | OrderPayload | LedgerPayload | PaymentUpdatePayload };
+  type Ready = { item: SyncQueueItem; wire: ProductPayload | StockPayload | CustomerPayload | OrderPayload | LedgerPayload | PaymentUpdatePayload };
   type Resolution = ({ kind: "ready" } & Ready) | { kind: "blocked" } | { kind: "conflict"; reason: string };
 
   async function resolve(item: SyncQueueItem): Promise<Resolution> {
     if (item.entity === "customer" || item.entity === "product") return { kind: "ready", item, wire: item.payload };
+
+    if (item.entity === "stock") {
+      // El producto debe existir ya en el servidor (lo crea la instantánea, que se envía antes).
+      const prod = await dependency("product", item.entityId);
+      return prod.kind === "ok" ? { kind: "ready", item, wire: item.payload } : prod;
+    }
 
     if (item.entity === "ledger_status") {
       // El abono debe existir ya en el servidor: se envía solo cuando su asiento está sincronizado.
@@ -208,6 +218,7 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
 
   function send(entity: SyncEntity, wire: Ready["wire"][]): Promise<ItemResult[]> {
     const t = opts.transport;
+    if (entity === "stock") return t.stock(wire as StockPayload[]);
     if (entity === "product") return t.products(wire as ProductPayload[]);
     if (entity === "customer") return t.customers(wire as CustomerPayload[]);
     if (entity === "order") return t.orders(wire as OrderPayload[]);
@@ -384,6 +395,9 @@ export function createSyncEngine(opts: SyncEngineOptions): SyncEngine {
 
 /** Motivos de conflicto que solo significan "mi referencia está en conflicto/ausente" (no un rechazo propio). */
 const DEPENDENCY_REASONS = new Set([
+  "product_conflict",
+  "product_missing_locally",
+  "product_not_queued",
   "customer_conflict",
   "order_conflict",
   "customer_missing",

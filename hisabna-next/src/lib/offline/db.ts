@@ -195,7 +195,19 @@ export type ProductPayload = {
   updated_at: string;
 };
 
-export type SyncEntity = "product" | "customer" | "order" | "ledger" | "ledger_status";
+/**
+ * Movimiento de stock (delta, no instantánea): ventas y ajustes manuales. El servidor los SUMA (idempotente por
+ * client_tx_id), así dos dispositivos que venden el mismo producto sin conexión no se pisan.
+ */
+export type StockPayload = {
+  client_tx_id: string;
+  client_product_id: string;
+  /** Con signo: negativo = salida (venta). */
+  delta: number;
+  created_at: string;
+};
+
+export type SyncEntity = "product" | "stock" | "customer" | "order" | "ledger" | "ledger_status";
 export type SyncStatus = "pending" | "syncing" | "synced" | "conflict";
 
 type SyncQueueBase = {
@@ -215,6 +227,7 @@ type SyncQueueBase = {
 
 export type SyncQueueItem =
   | (SyncQueueBase & { entity: "product"; payload: ProductPayload })
+  | (SyncQueueBase & { entity: "stock"; payload: StockPayload })
   | (SyncQueueBase & { entity: "customer"; payload: CustomerPayload })
   | (SyncQueueBase & { entity: "order"; payload: OrderPayload })
   | (SyncQueueBase & { entity: "ledger"; payload: LedgerPayload })

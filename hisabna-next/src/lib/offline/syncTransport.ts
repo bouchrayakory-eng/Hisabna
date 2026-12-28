@@ -74,6 +74,7 @@ export function createSupabaseTransport(client: RpcClient, storeId: string, time
     });
   };
   return {
+    stock: (b) => call("sync_stock_deltas_batch", "p_deltas", b),
     products: (b) => call("sync_products_batch", "p_products", b),
     customers: (b) => call("sync_customers_batch", "p_customers", b),
     orders: (b) => call("sync_orders_batch", "p_orders", b),

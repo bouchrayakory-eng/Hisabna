@@ -131,7 +131,16 @@ export async function mergeRemote(db: OfflineDB, data: RemoteData, now: () => nu
     const queued = await db.sync_queue.where("status").anyOf("pending", "syncing", "conflict").toArray();
     const queuedKeys = new Set(queued.map((q) => `${q.entity}:${q.entityId}`));
 
-    // ---- productos (última edición gana; lo propio sin subir no se pisa) ----
+    // ---- productos ----
+    // Nombre/precio/activo: gana la edición más reciente (client_updated_at) y un producto con instantánea en cola no
+    // se toca. STOCK: la verdad es la del servidor (suma de los deltas de todos los dispositivos) MÁS los deltas
+    // propios aún sin subir; así una venta local no se pierde ni se cuenta dos veces.
+    const pendingStock = new Map<string, number>();
+    for (const q of queued) {
+      if (q.entity === "stock" && (q.status === "pending" || q.status === "syncing")) {
+        pendingStock.set(q.entityId, (pendingStock.get(q.entityId) ?? 0) + q.payload.delta);
+      }
+    }
     const localProducts = await db.products.toArray();
     const prodByLocalId = new Map(localProducts.map((p) => [p.id, p]));
     const prodByServerId = new Map(localProducts.flatMap((p) => (p.serverId ? [[p.serverId, p] as const] : [])));
@@ -143,27 +152,29 @@ export async function mergeRemote(db: OfflineDB, data: RemoteData, now: () => nu
       const name = (r.name ?? "").trim().replace(/\s+/g, " ");
       const price = Math.round(num(r.price_mru));
       if (name === "" || price <= 0) continue; // fila no válida para este catálogo
-      const stock = r.track_stock === false || r.stock_qty === null ? null : Math.max(0, Math.round(num(r.stock_qty)));
+      const remoteTracked = !(r.track_stock === false || r.stock_qty === null);
+      const remoteStock = Math.max(0, Math.round(num(r.stock_qty)));
       const active = r.is_active !== false;
       if (local) {
         if (queuedKeys.has(`product:${local.id}`)) continue; // cambio propio pendiente: manda lo local
-        const changed = local.name !== name || local.price !== price || local.stock !== stock || local.active !== active;
+        const newer = remoteAt > local.updatedAt;
+        const tracked = newer ? remoteTracked : local.stock !== null;
+        const stock = !tracked ? null : remoteTracked ? Math.max(0, remoteStock + (pendingStock.get(local.id) ?? 0)) : local.stock;
+        const next = { name: newer ? name : local.name, price: newer ? price : local.price, active: newer ? active : local.active, stock };
+        const changed = next.name !== local.name || next.price !== local.price || next.active !== local.active || next.stock !== local.stock;
         const link = local.serverId !== r.id;
         if (!changed && !link) continue;
-        if (changed && remoteAt <= local.updatedAt) {
-          if (link) await db.products.update(local.id, { serverId: r.id });
-          continue;
-        }
-        await db.products.update(local.id, { name, price, stock, active, serverId: r.id, ...(remoteAt > 0 ? { updatedAt: remoteAt } : {}) });
+        await db.products.update(local.id, { ...next, serverId: r.id, ...(newer && remoteAt > 0 ? { updatedAt: remoteAt } : {}) });
         if (changed) report.products++;
         continue;
       }
       const taken = r.client_product_id ? await db.products.get(r.client_product_id) : undefined;
+      const newId = r.client_product_id && !taken ? r.client_product_id : crypto.randomUUID();
       const p: LocalProduct = {
-        id: r.client_product_id && !taken ? r.client_product_id : crypto.randomUUID(),
+        id: newId,
         name,
         price,
-        stock,
+        stock: remoteTracked ? remoteStock : null,
         active,
         updatedAt: remoteAt > 0 ? remoteAt : ts,
         serverId: r.id,

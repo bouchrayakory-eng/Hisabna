@@ -99,7 +99,7 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
   useEffect(
     () =>
       watch(
-        async () => (await getDb().sync_queue.where("[entity+status]").anyOf([["product", "pending"], ["product", "conflict"]]).filter((i) => i.lastError !== null).first())?.lastError ?? null,
+        async () => (await getDb().sync_queue.where("[entity+status]").anyOf([["product", "pending"], ["product", "conflict"], ["stock", "pending"], ["stock", "conflict"]]).filter((i) => i.lastError !== null).first())?.lastError ?? null,
         setSyncError,
       ),
     [],
