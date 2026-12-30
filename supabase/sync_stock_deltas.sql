@@ -1,6 +1,6 @@
 -- =====================================================================
 -- HISABNA · Stock por DELTAS (movimientos) en lugar de instantáneas
--- ESTADO: SIN EJECUTAR. Ejecutar manualmente en Supabase > SQL Editor.
+-- ESTADO: EJECUTADO el 2026-12-30 en Supabase > SQL Editor (por el propietario).
 -- Idempotente: se puede volver a ejecutar sin efectos secundarios.
 -- Requiere sync_products.sql ya ejecutado (columnas client_product_id, client_updated_at, track_stock).
 --
