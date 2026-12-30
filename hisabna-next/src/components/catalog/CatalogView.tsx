@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MoneyText } from "@/components/MoneyText";
+import { ExportSection } from "@/components/ExportSection";
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { useSync } from "@/components/sync-context";
 import Link from "next/link";
@@ -344,6 +345,8 @@ export function CatalogView({ locale, t }: { locale: Locale; t: CatalogStrings }
       <SharePanel locale={locale} t={t} products={sorted} />
 
       <ThemeSelector t={t.theme} />
+
+      <ExportSection t={t.exportData} />
 
       <Link
         href={`/${locale}/audit`}

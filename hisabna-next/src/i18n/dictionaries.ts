@@ -59,7 +59,29 @@ export type StoreNoticeStrings = {
 
 export type ThemeStrings = { title: string; system: string; light: string; dark: string };
 
+export type ExportStrings = {
+  title: string;
+  hint: string;
+  customers: string;
+  payments: string;
+  products: string;
+  /** Usa {count}: cambios aún sin subir que SÍ van en el archivo (es un respaldo del estado local). */
+  pendingNote: string;
+  /** Usa {file}. */
+  done: string;
+  /** Usa {error}. */
+  failed: string;
+  /** Datos locales de otra tienda (conflicto): no se exporta nada. */
+  blocked: string;
+  headers: {
+    customers: { name: string; phone: string; balance: string; updated: string };
+    payments: { date: string; customer: string; phone: string; amount: string; ref: string; status: string; reason: string };
+    products: { name: string; price: string; stock: string; status: string; updated: string };
+  };
+};
+
 export type CatalogStrings = {
+  exportData: ExportStrings;
   /** Selector de apariencia (Ajustes). */
   theme: ThemeStrings;
   /** Aviso tras archivar (baja lógica); usa {name}. */
@@ -619,6 +641,22 @@ const es: Dictionary = {
       },
     },
     catalog: {
+      exportData: {
+        title: "Exportar datos (CSV)",
+        hint: "Descarga un respaldo que se abre en Excel. Solo incluye los datos de esta tienda.",
+        customers: "Clientes y saldos",
+        payments: "Pagos Bankily",
+        products: "Productos",
+        pendingNote: "{count} cambios aún sin subir: el archivo los incluye (es el estado de este dispositivo).",
+        done: "Descargado: {file}",
+        failed: "No se pudo exportar: {error}",
+        blocked: "Los datos de este dispositivo son de otra tienda: resuelve el aviso de tienda antes de exportar.",
+        headers: {
+          customers: { name: "Nombre", phone: "Teléfono", balance: "Saldo (MRU)", updated: "Actualizado" },
+          payments: { date: "Fecha", customer: "Cliente", phone: "Teléfono", amount: "Importe (MRU)", ref: "payment_ref", status: "Estado", reason: "Motivo de rechazo" },
+          products: { name: "Nombre", price: "Precio (MRU)", stock: "Stock", status: "Estado", updated: "Actualizado" },
+        },
+      },
       theme: { title: "Apariencia", system: "Sistema", light: "Claro", dark: "Oscuro" },
       title: "Catálogo",
       hint: "Productos y precios.",
@@ -943,6 +981,22 @@ const fr: Dictionary = {
       },
     },
     catalog: {
+      exportData: {
+        title: "Exporter les données (CSV)",
+        hint: "Télécharge une sauvegarde qui s'ouvre dans Excel. Uniquement les données de cette boutique.",
+        customers: "Clients et soldes",
+        payments: "Paiements Bankily",
+        products: "Produits",
+        pendingNote: "{count} modifications pas encore envoyées : le fichier les inclut (état de cet appareil).",
+        done: "Téléchargé : {file}",
+        failed: "Export impossible : {error}",
+        blocked: "Les données de cet appareil appartiennent à une autre boutique : résolvez l'avis de boutique avant d'exporter.",
+        headers: {
+          customers: { name: "Nom", phone: "Téléphone", balance: "Solde (MRU)", updated: "Mis à jour" },
+          payments: { date: "Date", customer: "Client", phone: "Téléphone", amount: "Montant (MRU)", ref: "payment_ref", status: "Statut", reason: "Motif de rejet" },
+          products: { name: "Nom", price: "Prix (MRU)", stock: "Stock", status: "Statut", updated: "Mis à jour" },
+        },
+      },
       theme: { title: "Apparence", system: "Système", light: "Clair", dark: "Sombre" },
       title: "Catalogue",
       hint: "Produits et prix.",
@@ -1279,6 +1333,22 @@ const ar: Dictionary = {
       },
     },
     catalog: {
+      exportData: {
+        title: "تصدير البيانات (CSV)",
+        hint: "نزّل نسخة احتياطية تُفتح في Excel. تتضمن بيانات هذا المتجر فقط.",
+        customers: "العملاء والأرصدة",
+        payments: "مدفوعات Bankily",
+        products: "المنتجات",
+        pendingNote: "{count} تغييرات لم تُرفع بعد: الملف يتضمنها (هو حالة هذا الجهاز).",
+        done: "تم التنزيل: {file}",
+        failed: "تعذّر التصدير: {error}",
+        blocked: "بيانات هذا الجهاز تخص متجرًا آخر: عالج تنبيه المتجر قبل التصدير.",
+        headers: {
+          customers: { name: "الاسم", phone: "الهاتف", balance: "الرصيد (MRU)", updated: "آخر تحديث" },
+          payments: { date: "التاريخ", customer: "العميل", phone: "الهاتف", amount: "المبلغ (MRU)", ref: "payment_ref", status: "الحالة", reason: "سبب الرفض" },
+          products: { name: "الاسم", price: "السعر (MRU)", stock: "المخزون", status: "الحالة", updated: "آخر تحديث" },
+        },
+      },
       theme: { title: "المظهر", system: "النظام", light: "فاتح", dark: "داكن" },
       title: "الكتالوج",
       hint: "المنتجات والأسعار.",
