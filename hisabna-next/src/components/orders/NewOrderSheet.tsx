@@ -64,7 +64,7 @@ export function NewOrderSheet({ locale, t, accounts, onClose, onCreated }: Props
             <span className="min-w-0">
               <bdi className="block truncate text-sm font-semibold">{customer.name}</bdi>
               {customer.phone !== "" && (
-                <span dir="ltr" className="block text-xs text-ink-muted [unicode-bidi:isolate]">
+                <span dir="ltr" className="block text-xs tabular-nums text-ink-muted [unicode-bidi:isolate]">
                   +{customer.phone}
                 </span>
               )}

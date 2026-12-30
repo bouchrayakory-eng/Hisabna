@@ -137,7 +137,7 @@ export function AccountsView({ locale, t }: { locale: Locale; t: AccountsStrings
                   <bdi className="block truncate text-[15px] font-medium leading-tight">{c.name}</bdi>
                   {c.phone !== "" && (
                     <span className="block truncate text-xs leading-tight text-ink-muted">
-                      <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                      <span dir="ltr" className="inline-block tabular-nums [unicode-bidi:isolate]">
                         +{c.phone}
                       </span>
                     </span>

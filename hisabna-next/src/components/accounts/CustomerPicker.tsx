@@ -63,7 +63,7 @@ export function CustomerPicker({ t, customers, onPick }: Props) {
             >
               <bdi className="truncate text-sm">{c.name}</bdi>
               {c.phone !== "" && (
-                <span dir="ltr" className="shrink-0 text-xs text-ink-muted [unicode-bidi:isolate]">
+                <span dir="ltr" className="shrink-0 text-xs tabular-nums text-ink-muted [unicode-bidi:isolate]">
                   +{c.phone}
                 </span>
               )}

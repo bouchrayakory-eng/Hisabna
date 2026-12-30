@@ -65,7 +65,7 @@ export function OrderSheet({ locale, t, methods, order, customerName, onClose }:
     <Sheet title={t.orderTitle} closeLabel={t.close} onClose={onClose} busy={busy}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate text-sm font-medium">{customerName}</span>
-        <span dir="ltr" className="shrink-0 text-xs text-ink-muted">
+        <span dir="ltr" className="shrink-0 text-xs tabular-nums text-ink-muted">
           +{order.buyerPhone}
         </span>
       </div>

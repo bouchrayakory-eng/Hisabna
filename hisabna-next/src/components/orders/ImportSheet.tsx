@@ -65,7 +65,7 @@ export function ImportSheet({ locale, t, onClose, onImported }: Props) {
           <div className="mt-1 rounded-card border border-line bg-bone p-3 text-sm">
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate font-medium">{parsed.buyerName}</span>
-              <span dir="ltr" className="shrink-0 text-xs text-ink-muted">
+              <span dir="ltr" className="shrink-0 text-xs tabular-nums text-ink-muted">
                 {parsed.buyerPhone}
               </span>
             </div>

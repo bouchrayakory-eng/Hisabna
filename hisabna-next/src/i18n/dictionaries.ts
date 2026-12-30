@@ -59,6 +59,22 @@ export type StoreNoticeStrings = {
 
 export type ThemeStrings = { title: string; system: string; light: string; dark: string };
 
+/** Indicador compacto de red/sincronización de la cabecera. */
+export type SyncIndicatorStrings = {
+  synced: string;
+  pending: string;
+  offline: string;
+  /** Descripción accesible/tooltip sin conexión. */
+  offlineHint: string;
+  syncing: string;
+  /** Tras tocar y sincronizar sin pendientes restantes. */
+  done: string;
+  /** Tras tocar y quedar pendientes (se reintentará solo). */
+  failed: string;
+  /** Tooltip/aria con pendientes y red: "toca para sincronizar". Usa {count}. */
+  tapHint: string;
+};
+
 export type ExportStrings = {
   title: string;
   hint: string;
@@ -376,7 +392,7 @@ export type AccountsStrings = {
 export type Dictionary = {
   appName: string;
   nav: { accounts: string; orders: string; catalog: string; label: string };
-  status: { online: string; offline: string; syncing: string; pending: Plural; conflicts: Plural; syncNow: string; install: string; pullError: string };
+  status: { online: string; offline: string; syncing: string; pending: Plural; conflicts: Plural; syncNow: string; install: string; pullError: string; indicator: SyncIndicatorStrings };
   language: { label: string };
   storeNotice: StoreNoticeStrings;
   auth: {
@@ -423,6 +439,16 @@ const es: Dictionary = {
     syncNow: "Sincronizar",
     install: "Instalar",
     pullError: "No se pudieron descargar los datos de la tienda: {error}",
+    indicator: {
+      synced: "Sincronizado",
+      pending: "Pendientes",
+      offline: "Sin conexión",
+      offlineHint: "Sin conexión: los cambios se guardan en la cola local de este dispositivo.",
+      syncing: "Sincronizando…",
+      done: "Sincronizado",
+      failed: "Quedan pendientes",
+      tapHint: "{count} cambios sin subir. Toca para sincronizar ahora.",
+    },
   },
   language: { label: "Idioma" },
   storeNotice: {
@@ -763,6 +789,16 @@ const fr: Dictionary = {
     syncNow: "Synchroniser",
     install: "Installer",
     pullError: "Impossible de télécharger les données de la boutique : {error}",
+    indicator: {
+      synced: "Synchronisé",
+      pending: "En attente",
+      offline: "Hors ligne",
+      offlineHint: "Hors ligne : les modifications sont enregistrées dans la file locale de cet appareil.",
+      syncing: "Synchronisation…",
+      done: "Synchronisé",
+      failed: "Encore en attente",
+      tapHint: "{count} modifications non envoyées. Touchez pour synchroniser maintenant.",
+    },
   },
   language: { label: "Langue" },
   storeNotice: {
@@ -1116,6 +1152,16 @@ const ar: Dictionary = {
     syncNow: "مزامنة",
     install: "تثبيت",
     pullError: "تعذّر تنزيل بيانات المتجر: {error}",
+    indicator: {
+      synced: "متزامن",
+      pending: "قيد الانتظار",
+      offline: "بدون اتصال",
+      offlineHint: "بدون اتصال: تُحفظ التغييرات في قائمة الانتظار المحلية على هذا الجهاز.",
+      syncing: "جارٍ المزامنة…",
+      done: "متزامن",
+      failed: "لا تزال معلّقة",
+      tapHint: "{count} تغييرات لم تُرفع. المس للمزامنة الآن.",
+    },
   },
   language: { label: "اللغة" },
   storeNotice: {

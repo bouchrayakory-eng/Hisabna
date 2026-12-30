@@ -10,6 +10,7 @@ import { InstallButton } from "./InstallButton";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SignOutButton } from "./SignOutButton";
 import { StoreNotice } from "./StoreNotice";
+import { SyncIndicator } from "./SyncIndicator";
 import { getDb, watch } from "@/lib/offline/db";
 import { usePullError } from "@/lib/offline/settings";
 import { SYNC_OWNER_KEY } from "@/lib/supabase/activeStore";
@@ -103,13 +104,16 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { auth } = useSync();
+  const { auth, storeIssue } = useSync();
   // ¿Los datos locales pertenecen a una cuenta? (undefined = aún leyendo). Sin dueño = uso local anónimo.
   const [owner, setOwner] = useState<string | null | undefined>(undefined);
   useEffect(() => watch(() => getDb().settings.get(SYNC_OWNER_KEY), (row) => setOwner(row?.value ?? null)), []);
   // Pantalla protegida sin sesión: NO se muestran datos locales de la cuenta (pueden ser de otra persona).
   const onLogin = pathname === `/${locale}/login`;
   const locked = auth === "signed_out" && !!owner && !onLogin;
+  // Datos locales que NO son de la sesión/tienda actual (sesión cerrada con datos de cuenta, o conflicto de tienda):
+  // el indicador no muestra ningún contador residual.
+  const foreignData = (auth === "signed_out" && !!owner) || (auth === "signed_in" && storeIssue === "store_conflict");
   useEffect(() => {
     if (!locked) return;
     router.replace(`/${locale}/login`);
@@ -132,6 +136,7 @@ export function AppShell({
           <span className="truncate text-base font-semibold">{dict.appName}</span>
         </span>
         <div className="flex shrink-0 items-center gap-1">
+          <SyncIndicator dict={dict} hidden={foreignData} />
           <LanguageSwitcher locale={locale} label={dict.language.label} />
           <SignOutButton dict={dict} locale={locale} />
         </div>
