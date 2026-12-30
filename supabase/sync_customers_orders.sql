@@ -1,5 +1,6 @@
 -- =====================================================================
 -- Hisabna - sync de clientes y pedidos (complementa schema.sql)
+-- ESTADO: EJECUTADO (y reejecutado el 2026-12-30) en Supabase > SQL Editor. Idempotente.
 -- Orden de dependencias del cliente: customers -> orders -> ledger_entries.
 -- Los RPC son SECURITY INVOKER (RLS aplica) e idempotentes:
 --   * customers: upsert por (store_id, client_customer_id)

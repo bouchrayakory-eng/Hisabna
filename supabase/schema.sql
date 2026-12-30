@@ -1,5 +1,7 @@
 -- =====================================================================
 -- Hisabna - esquema PostgreSQL / Supabase
+-- ESTADO: EJECUTADO (esquema base, anterior al 2026-12-26) en Supabase > SQL Editor. NO volver a ejecutar:
+-- crea las tablas sin "if not exists".
 -- Modelo: stores, customers, products, orders, ledger_entries
 -- Incluye: índices, RLS estricta por owner_id y RPC idempotente de sync.
 -- =====================================================================
