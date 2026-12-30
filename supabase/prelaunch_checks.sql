@@ -1,6 +1,6 @@
 -- =====================================================================
 -- HISABNA · Auditoría previa al lanzamiento (Supabase > SQL Editor)
--- ESTADO: SIN EJECUTAR.
+-- ESTADO: EJECUTADO el 2026-12-30 en Supabase > SQL Editor (por el propietario).
 --
 -- Contiene:
 --   PARTE A: una única sentencia de endurecimiento (idempotente, segura): FORCE RLS en audit_log, igual que el
